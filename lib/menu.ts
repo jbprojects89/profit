@@ -41,6 +41,7 @@ export function submenu(id: string, today: string): Reply | null {
         { id: 'cmd:pagar', title: 'Tenho a pagar', hint: 'Ver e dar baixa' },
         { id: 'cmd:receber', title: 'Tenho a receber', hint: 'Ver e dar baixa' },
         { id: 'cmd:ultimos', title: 'Últimos lançamentos', hint: 'Com registro em PDF de cada um' },
+        { id: 'cmd:planejar', title: 'Planejar a semana', hint: 'Quanto dá para gastar por dia' },
         { id: 'q:O que vence esta semana?', title: 'Vence esta semana' }, MENU,
       ] };
     case 'm:documentos':

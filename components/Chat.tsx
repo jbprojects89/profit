@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AppState, ChatMessage, DocSpec, Option } from '../lib/types.ts';
 import { startRecording } from './recorder.ts';
+import { shrink } from './shrink.ts';
 import { api, Icon, type Run } from './ui.tsx';
 
 const docUrl = (d: DocSpec) => `/api/documents?kind=${d.kind}&format=${d.format}&ref=${d.ref}`;
@@ -14,7 +15,7 @@ const START: Option[] = [
   { id: 'm:documentos', title: 'Documentos' }, { id: 'm:perguntas', title: 'Perguntas' },
 ];
 
-/** Ditado do próprio navegador, quando existe. */
+/** Ditado do próprio navegador, só quando o servidor não lê áudio: em muitos celulares ele disputa o microfone com a gravação. */
 function listen(onText: (t: string) => void) {
   const W = window as any;
   const Rec = W.SpeechRecognition ?? W.webkitSpeechRecognition;
@@ -43,11 +44,11 @@ export default function Chat({ state, run, visible }: { state: AppState; run: Ru
 
   async function send(message: string, attachment: File | null, option?: string) {
     if (busy !== null || (!message.trim() && !attachment)) return;
-    setBusy(message || attachment!.name);
+    setBusy(message || (attachment!.type.startsWith('audio/') ? 'Áudio enviado, ouvindo…' : 'Arquivo enviado, lendo…'));
     const form = new FormData();
     form.set('text', message);
     if (option) form.set('option', option);
-    if (attachment) form.set('file', attachment);
+    if (attachment) form.set('file', await shrink(attachment));
     if (await run(() => api('/api/chat', { method: 'POST', body: form })) && !option) { setText(''); setFile(null); }
     setBusy(null);
   }
@@ -56,6 +57,7 @@ export default function Chat({ state, run, visible }: { state: AppState; run: Ru
     setMicError('');
     if (rec) return rec.stop();
     let heard = '';
+    let dictation: ReturnType<typeof listen> = null;
     try {
       const r = await startRecording(
         (f) => {
@@ -66,10 +68,11 @@ export default function Chat({ state, run, visible }: { state: AppState; run: Ru
         },
         (m) => { dictation?.stop(); setRec(null); setMicError(m); },
       );
-      const dictation = listen((t) => { heard = t; });
+      dictation = state.ai ? null : listen((t) => { heard = t; });
       setRec({ stop: r.stop, cancel() { dictation?.stop(); r.cancel(); setRec(null); } });
-    } catch {
-      setMicError('O microfone está bloqueado. Libere o acesso no navegador e tente de novo.');
+    } catch (e) {
+      setMicError((e as Error).name === 'NotFoundError' ? 'Nenhum microfone foi encontrado neste aparelho.'
+        : 'Não consegui usar o microfone. Libere o acesso nas permissões do navegador. Se abriu o link dentro de outro aplicativo, abra no Chrome ou no Safari.');
     }
   }
 
@@ -83,7 +86,7 @@ export default function Chat({ state, run, visible }: { state: AppState; run: Ru
       <div className="log" ref={log} aria-live="polite">
         {!last && (
           <div className="msg assistant">
-            <p>Olá, {state.user.name.split(' ')[0]}. O que entrou ou saiu hoje? Escreva como você fala ou escolha uma opção.</p>
+            <p>Olá, {state.user.name.split(' ')[0]}. O que entrou ou saiu hoje? Escreva como você fala ou escolha uma opção.{state.ai && ' Também pode gravar um áudio ou mandar a foto de um comprovante.'}</p>
             <Options items={START} disabled={busy !== null} onPick={(o) => send(o.title, null, o.id)} />
           </div>
         )}
@@ -100,16 +103,17 @@ export default function Chat({ state, run, visible }: { state: AppState; run: Ru
       </div>
       {micError && <p className="error" role="alert">{micError}</p>}
       {file && <p className="picked">{file.name} <button className="link" onClick={() => setFile(null)}>Remover</button></p>}
+      {state.ai && (rec || file) && <p className="note">{rec || file?.type.startsWith('audio/') ? 'O áudio' : 'O arquivo'} será lido por IA externa, pela Vercel, com pedido para não treinar com ele. Nada é registrado sem você confirmar.</p>}
       <form className="composer" onSubmit={(e) => { e.preventDefault(); send(text, file); }}>
         {rec
           ? <button type="button" className="round" aria-label="Descartar gravação" onClick={rec.cancel}><Icon name="fechar" /></button>
-          : <button type="button" className="round" aria-label="Anexar comprovante" onClick={() => picker.current?.click()}><Icon name="clipe" /></button>}
-        <input aria-label="Mensagem" placeholder={rec ? 'Gravando, até 90 segundos' : 'Paguei 85 no Pix…'} value={text} maxLength={2000}
+          : <button type="button" className="round" aria-label="Enviar foto, PDF ou áudio" onClick={() => picker.current?.click()}><Icon name="clipe" /></button>}
+        <input aria-label="Mensagem" placeholder={rec ? 'Gravando. Toque no quadrado para enviar' : 'Paguei 85 no Pix…'} value={text} maxLength={2000}
           disabled={Boolean(rec)} onChange={(e) => setText(e.target.value)} />
         {text.trim() || file
           ? <button className="round gold" aria-label="Enviar" disabled={busy !== null}><Icon name="enviar" /></button>
           : <button type="button" className={`round gold ${rec ? 'recording' : ''}`} aria-label={rec ? 'Parar e enviar' : 'Gravar áudio'} onClick={record} disabled={busy !== null}><Icon name={rec ? 'parar' : 'mic'} /></button>}
-        <input ref={picker} type="file" hidden accept="image/jpeg,image/png,image/webp,application/pdf"
+        <input ref={picker} type="file" hidden accept={`image/jpeg,image/png,image/webp,application/pdf${state.ai ? ',audio/*' : ''}`}
           onChange={(e) => { setFile(e.target.files?.[0] ?? null); e.target.value = ''; }} />
       </form>
     </section>

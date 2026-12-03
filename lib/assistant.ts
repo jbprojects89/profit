@@ -1,11 +1,13 @@
+import { aiReady, readFile, type Reading } from './ai.ts';
 import { system, withUser, type Query } from './db.ts';
 import { createTransaction, describe, getTransaction, listTransactions, settle, summarize, undoLast } from './finance.ts';
-import { money, normalize, shortDate, todayISO } from './format.ts';
+import { addDays, money, normalize, shortDate, todayISO } from './format.ts';
 import { AFTER_SAVE, docOption, documentRequest, MENU, mainMenu, parseDocId, submenu } from './menu.ts';
+import { allowAttempt } from './limits.ts';
 import { prefsMenu, readPrefs, savePrefs } from './notices.ts';
 import { parseLocal, parseMovement } from './parser.ts';
 import { answer, isQuestion } from './questions.ts';
-import type { DocSpec, Draft, Intent, Kind, Option, Reply, Source, Transaction } from './types.ts';
+import { STATUS, type DocSpec, type Draft, type Intent, type Kind, type Option, type Reply, type Source, type Transaction } from './types.ts';
 
 export type Incoming = {
   text: string;
@@ -19,6 +21,8 @@ export type Incoming = {
 type Ctx = {
   q: Query; userId: string; name: string; opening: number; today: string;
   origin: { source: Source; text: string }; attachmentId: string | null;
+  /** Veio por voz: o que for entendido é mostrado antes de gravar. */
+  audio: boolean;
 };
 
 const UUID = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
@@ -78,6 +82,17 @@ function question(d: Draft): Reply | null {
 /** Processa uma mensagem e devolve a resposta; null se ela já tinha sido processada. */
 export async function handleMessage(userId: string, input: Incoming): Promise<Reply | null> {
   const [u] = await system((q) => q('select name, opening_balance_cents::float8 as opening from users where id=$1', [userId]));
+  const isAudio = Boolean(input.file?.mime.startsWith('audio/'));
+  // A leitura demora alguns segundos, por isso acontece fora da transação.
+  let reading: Reading | null = null;
+  if (input.file && aiReady()) {
+    const seen = input.externalId && (await withUser(userId, (q) => q('select 1 from messages where external_id=$1', [input.externalId]))).length;
+    if (seen) return null;
+    reading = await allowAttempt(`ia:${userId}`, 30)
+      ? await readFile(input.file, input.text, u.name, todayISO())
+      : { text: '', movements: [], problem: 'Guardei o arquivo. Foram muitos em pouco tempo; aguarde 15 minutos para eu ler os próximos, ou escreva o valor.' };
+    if (isAudio) input = { ...input, text: [input.text, reading.text].filter(Boolean).join('\n').slice(0, 2000) };
+  }
 
   return withUser(userId, async (q) => {
     await q('select pg_advisory_xact_lock(hashtext($1))', [userId]);
@@ -94,15 +109,21 @@ export async function handleMessage(userId: string, input: Incoming): Promise<Re
 
     const ctx: Ctx = {
       q, userId, name: u.name.split(' ')[0], opening: u.opening, today: todayISO(),
-      origin: { source: input.source, text: input.text }, attachmentId,
+      origin: { source: input.source, text: input.text }, attachmentId, audio: isAudio,
     };
     let reply: Reply;
-    if (input.file && !input.text) {
-      const isAudio = input.file.mime.startsWith('audio/');
+    const pending = await readDrafts(q, userId);
+    // Resposta falada a uma pergunta em aberto, como "120": segue como texto.
+    const answering = isAudio && pending.length > 0 && !pending[0].review && reading?.movements.length === 1 && reading.movements[0].direction === null;
+    if (reading?.movements.length && !answering) {
+      reply = await propose(ctx, reading.movements.map((m) => ({
+        ...m, attachmentId, source: input.source, originalText: input.text || `Lido do arquivo ${input.file!.name}`, review: isAudio ? 'audio' : 'arquivo',
+      })), pending);
+    } else if (input.file && !input.text) {
       await writeDrafts(q, userId, [blank({ attachmentId, source: input.source }), ...(await readDrafts(q, userId)).filter((d) => !isTemplate(d))]);
-      reply = { text: isAudio
+      reply = { text: reading?.problem ?? (isAudio
         ? 'O áudio ficou guardado, mas ainda não consigo transcrever. Escreva o valor e se foi pago ou recebido, e eu junto os dois.'
-        : 'Arquivo guardado. Escreva o valor e se foi pago ou recebido, e eu junto os dois.', options: [CANCEL] };
+        : 'Arquivo guardado. Escreva o valor e se foi pago ou recebido, e eu junto os dois.'), options: [CANCEL] };
     } else {
       reply = input.option ? await onOption(ctx, input.option) : await onText(ctx, input.text);
     }
@@ -137,9 +158,10 @@ async function onOption(c: Ctx, id: string): Promise<Reply> {
     return sendDoc(doc);
   }
   if (id.startsWith('q:')) return onText(c, id.slice(2));
-  const cmd = id.match(/^cmd:(resumo|pagar|receber|ultimos|comprovantes|desfazer|cancelar|sim|nao)$/)?.[1];
+  const cmd = id.match(/^cmd:(resumo|pagar|receber|ultimos|comprovantes|desfazer|cancelar|sim|nao|planejar)$/)?.[1];
   if (cmd) return command(c, cmd);
 
+  if (id === 'v:ok' || id === 'v:no') return decide(c, id === 'v:ok');
   const r = id.match(/^(r|a):(in|out)?:([01])?$/);
   if (r) {
     const chosen = { direction: (r[2] ?? null) as Draft['direction'], settled: r[3] === undefined ? null : r[3] === '1' };
@@ -212,6 +234,21 @@ async function command(c: Ctx, cmd: string): Promise<Reply> {
             hint: `${t ? `${money(t.amountCents)}, ` : ''}${shortDate(todayISO(new Date(a.created_at)), c.today)}` };
         }), MENU] };
     }
+    case 'planejar': {
+      const end = addDays(c.today, 6);
+      const within = (kind: string) => all.filter((t) => t.kind === kind && t.dueDate && t.dueDate <= end).reduce((n, t) => n + t.amountCents, 0);
+      const bills = within('a_pagar'), expected = within('a_receber');
+      const free = s.balance - bills;
+      const usual = Math.round(all.filter((t) => t.kind === 'saida' && t.factDate > addDays(c.today, -28)).reduce((n, t) => n + t.amountCents, 0) / 4);
+      return { text: [
+        `Plano até ${shortDate(end, c.today)}`,
+        `Saldo atual: ${money(s.balance)}`,
+        `Contas até lá, com as atrasadas: ${money(bills)}`,
+        free > 0 ? `Sobram ${money(free)}, ou ${money(Math.floor(free / 7))} por dia.` : `Faltam ${money(-free)} para cobrir as contas. Evite gastos novos até entrar dinheiro.`,
+        ...(expected ? [`Se entrarem os ${money(expected)} previstos, o total livre vai a ${money(free + expected)}.`] : []),
+        ...(usual ? [`Sua média das últimas 4 semanas foi ${money(usual)} por semana, contando as contas pagas.`] : []),
+      ].join('\n'), options: [MENU, { id: 'cmd:pagar', title: 'Tenho a pagar' }, { id: 'm:registrar', title: 'Registrar' }] };
+    }
     case 'desfazer':
       return { text: (await undoLast(c.q, c.userId, c.origin)) ?? 'Não há lançamento recente para desfazer. Você pode editar ou excluir no app.', options: [MENU] };
     case 'cancelar': {
@@ -222,6 +259,7 @@ async function command(c: Ctx, cmd: string): Promise<Reply> {
   }
   // "sim" ou "não" sobre uma pendência parecida
   const [head, ...rest] = await readDrafts(c.q, c.userId);
+  if (head?.review) return decide(c, cmd === 'sim');
   if (!head?.candidateId) return (head && question(head)) ?? { text: 'Não há pergunta em aberto.', options: [MENU] };
   if (cmd === 'sim') {
     const t = await getTransaction(c.q, c.userId, head.candidateId);
@@ -245,12 +283,13 @@ async function onText(c: Ctx, text: string): Promise<Reply> {
     return { text: 'Pronto, desliguei todos os avisos.', options: [{ id: 'm:avisos', title: 'Avisos' }, MENU] };
   }
   if (/^(?:(?:ligar|ativar|quero(?: receber)?|ver|meus|configurar) )?(?:os )?avisos$/.test(n)) return prefsMenu(await readPrefs(c.q, c.userId));
+  if (/\bplanej(?:ar|e|o|amento)\b/.test(n) && !/\d/.test(n)) return command(c, 'planejar');
   const parsed = parseLocal(text, c.today);
   if (parsed.intent === 'menu') return mainMenu(c.name);
   const cmd = COMMANDS[parsed.intent];
   if (cmd) return command(c, cmd);
 
-  if (!c.attachmentId) {
+  if (!c.attachmentId || c.audio) {
     const d = documentRequest(text, c.today);
     if (d === 'comprovantes') return command(c, 'comprovantes');
     if (d) return 'doc' in d && d.doc && !('text' in d) ? sendDoc(d.doc) : (d as Reply);
@@ -264,12 +303,21 @@ async function onText(c: Ctx, text: string): Promise<Reply> {
 
   const drafts = await readDrafts(c.q, c.userId);
   const [head, ...rest] = drafts;
+  if (head?.review) {
+    if (/^(?:confirm(?:a|ar|o|ado)|certo|esta certo|correto|pode (?:salvar|gravar|confirmar))$/.test(n)) return decide(c, true);
+    if (/^(?:descart(?:a|ar|e)|errado|esta errado)$/.test(n)) return decide(c, false);
+    const m = parseMovement(text, c.today);
+    const separate = m.amountCents !== null && kindOf(m) !== null;
+    const changes = Object.fromEntries(Object.entries(m).filter(([, v]) => v !== null));
+    if (!separate && !rest[0]?.review && Object.keys(changes).length) return propose(c, [{ ...head, ...changes }], rest);
+    if (!separate) return propose(c, [], drafts);
+  }
   const template = isTemplate(head);
   const movements = template && parsed.movements.length <= 1
     ? [parseMovement(text, c.today, head)].filter((m) => m.amountCents !== null || m.counterparty)
     : parsed.movements;
   if (!movements.length) {
-    if (c.attachmentId) {
+    if (c.attachmentId && !c.audio) {
       const d = blank({ attachmentId: c.attachmentId, source: c.origin.source });
       await writeDrafts(c.q, c.userId, [d, ...drafts.filter((x) => !isTemplate(x))]);
       return question(d)!;
@@ -278,10 +326,42 @@ async function onText(c: Ctx, text: string): Promise<Reply> {
   }
   const fresh = movements.map((m): Draft => ({ ...m, originalText: text, source: c.origin.source, attachmentId: c.attachmentId }));
   const first = fresh[0];
+  if (c.audio && !head) return propose(c, fresh.map((d) => ({ ...d, review: 'audio' as const })), []);
   if (template) return register(c, [{ ...first, attachmentId: first.attachmentId ?? head.attachmentId }, ...fresh.slice(1), ...rest]);
   const standsAlone = first.amountCents !== null && kindOf(first) !== null && Boolean(first.counterparty || head?.amountCents);
-  return register(c, head && !head.candidateId && fresh.length === 1 && !standsAlone
+  return register(c, head && !head.candidateId && !head.review && fresh.length === 1 && !standsAlone
     ? [merge(head, first), ...rest] : [...fresh, ...drafts]);
+}
+
+/** Mostra o que a IA entendeu e espera o "sim". */
+async function propose(c: Ctx, items: Draft[], queue: Draft[]): Promise<Reply> {
+  const drafts = [...items, ...queue.filter((d) => !isTemplate(d))];
+  await writeDrafts(c.q, c.userId, drafts);
+  const review = drafts.filter((d) => d.review);
+  const all = await listTransactions(c.q, c.userId);
+  const lines = review.map((d, i) => {
+    const kind = kindOf(d);
+    const what = kind ? STATUS[kind] : d.direction === 'in' ? 'Entrada' : d.direction === 'out' ? 'Saída' : 'Sem dizer se entrou ou saiu';
+    const date = d.settled === false ? (d.dueDate ? `para ${shortDate(d.dueDate, c.today)}` : 'sem data') : `em ${shortDate(d.factDate ?? c.today, c.today)}`;
+    const same = all.some((t) => t.amountCents === d.amountCents && t.kind === kind && t.factDate === (d.factDate ?? c.today)
+      && (!d.counterparty || !t.counterparty || sameParty(d, t)));
+    return `${review.length > 1 ? `${i + 1}. ` : ''}${what}: ${[d.amountCents === null ? 'valor não informado' : money(d.amountCents), d.counterparty, d.paymentMethod, d.category].filter(Boolean).join(', ')}, ${date}`
+      + (same ? '\nAtenção: já existe um lançamento parecido com este.' : '');
+  });
+  return {
+    text: [`Entendi ${review[0]?.review === 'audio' ? 'no áudio' : 'no arquivo'}:`, ...lines,
+      review.length > 1 ? 'Posso registrar todos? Depois dá para editar cada um no app.' : 'Está certo? Para corrigir, escreva só o que muda, como "90" ou "para o João".'].join('\n'),
+    options: [{ id: 'v:ok', title: 'Confirmar' }, { id: 'v:no', title: 'Descartar' }],
+  };
+}
+
+async function decide(c: Ctx, ok: boolean): Promise<Reply> {
+  const drafts = await readDrafts(c.q, c.userId);
+  const review = drafts.filter((d) => d.review), rest = drafts.filter((d) => !d.review);
+  if (!review.length) return { text: 'Não há nada esperando confirmação.', options: [MENU] };
+  if (ok) return register(c, [...review.map(({ review: _, ...d }) => d), ...rest]);
+  await writeDrafts(c.q, c.userId, rest);
+  return closing(c, ['Descartei. Nada foi registrado.'], rest, false);
 }
 
 /** Registra o que está completo, dá baixa em pendências e guarda o que falta para perguntar. */
@@ -290,7 +370,7 @@ async function register(c: Ctx, queue: Draft[]): Promise<Reply> {
   const lines: string[] = [];
   const left: Draft[] = [];
   for (const d of queue) {
-    if (d.candidateId || isTemplate(d)) { left.push(d); continue; }
+    if (d.candidateId || d.review || isTemplate(d)) { left.push(d); continue; }
     const o = { source: d.source ?? origin.source, text: d.originalText };
     if (d.settled && d.direction && !d.candidateRejected) {
       const open = (await listTransactions(q, userId)).filter((t) => t.kind === (d.direction === 'in' ? 'a_receber' : 'a_pagar'));
@@ -319,14 +399,18 @@ async function register(c: Ctx, queue: Draft[]): Promise<Reply> {
 
 const settledLine = (t: Transaction) => `Baixa feita: ${describe(t)} agora está como "${t.status}".`;
 
-async function closing(c: Ctx, lines: string[], left: Draft[]): Promise<Reply> {
+async function closing(c: Ctx, lines: string[], left: Draft[], totals = true): Promise<Reply> {
   const out = [...lines];
-  if (lines.length) {
+  if (lines.length && totals) {
     const { s } = await load(c);
     out.push(`Saldo atual: ${money(s.balance)}. Projetado: ${money(s.projected)} (a receber ${money(s.receivable)}, a pagar ${money(s.payable)}).`);
   }
   const next = left[0];
   if (!next) return { text: out.join('\n'), options: AFTER_SAVE };
+  if (next.review) {
+    const again = await propose(c, [], left);
+    return { ...again, text: [...out, again.text].join('\n') };
+  }
   const t = next.candidateId ? await getTransaction(c.q, c.userId, next.candidateId) : null;
   const ask: Reply = t
     ? { text: `Você tem ${describe(t)} a ${t.kind === 'a_pagar' ? 'pagar' : 'receber'}${t.dueDate ? ` em ${shortDate(t.dueDate, c.today)}` : ''}. É a mesma coisa?`,

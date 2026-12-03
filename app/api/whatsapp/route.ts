@@ -3,7 +3,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { after } from 'next/server';
 import { receive, type WaMessage } from '../../../lib/whatsapp.ts';
 
-export const maxDuration = 60;
+export const maxDuration = 150;
 
 export async function GET(req: Request) {
   const p = new URL(req.url).searchParams;

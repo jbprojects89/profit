@@ -39,6 +39,8 @@ export type Draft = {
   /** Pendência que talvez seja esta; aguardando "sim" ou "não". */
   candidateId?: string | null;
   candidateRejected?: boolean;
+  /** Lido por IA: espera a pessoa confirmar antes de virar lançamento. */
+  review?: 'audio' | 'arquivo';
 };
 
 export type Intent =
@@ -104,6 +106,8 @@ export type AppState = {
   whatsappReady: boolean;
   /** O número do Profit é pessoal: só o dono dele conversa pelo WhatsApp. */
   whatsappPersonal: boolean;
+  /** Áudio e imagem são lidos por IA neste servidor. */
+  ai: boolean;
   /** Avisos automáticos; null quando este servidor não os envia. */
   notices: NoticePrefs | null;
   summary: Summary;

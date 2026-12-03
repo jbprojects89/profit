@@ -3,7 +3,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { after } from 'next/server';
 import { receiveUazapi } from '../../../lib/uazapi.ts';
 
-export const maxDuration = 60;
+export const maxDuration = 150;
 
 const sha = (s: string) => createHash('sha256').update(s).digest();
 

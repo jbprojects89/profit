@@ -2,7 +2,7 @@ import { handleMessage } from '../../../lib/assistant.ts';
 import { currentUser, fail } from '../../../lib/auth.ts';
 import { acceptedMime, MAX_FILE } from '../../../lib/files.ts';
 
-export const maxDuration = 60;
+export const maxDuration = 150;
 
 export async function POST(req: Request) {
   const userId = await currentUser();

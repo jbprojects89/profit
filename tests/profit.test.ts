@@ -359,3 +359,82 @@ test('banco local escolhido vence a DATABASE_URL', async () => {
     { env: { ...process.env, PROFIT_DATA_DIR: 'memory://', DATABASE_URL: 'postgresql://x:y@127.0.0.1:1/nada' }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
   assert.equal(out.trim(), '7');
 });
+
+test('IA: áudio e comprovante são lidos, conferidos e só gravados com confirmação', async () => {
+  const { toDrafts } = await import('../lib/ai.ts');
+  const real = globalThis.fetch;
+  const calls: { url: string; headers: any; body: any }[] = [];
+  let heard = '', found: any = [], down: RegExp | null = null;
+  process.env.AI_GATEWAY_API_KEY = 'k';
+  globalThis.fetch = (async (url: any, init: any) => {
+    if (!String(url).startsWith('https://ai-gateway.vercel.sh')) return real(url, init);
+    const body = JSON.parse(init.body);
+    calls.push({ url: String(url), headers: init.headers, body });
+    if (down?.test(String(url) + (init.headers['ai-model-id'] ?? ''))) return new Response('x', { status: 429 });
+    return String(url).includes('transcription') ? Response.json({ text: heard })
+      : Response.json({ choices: [{ message: { content: JSON.stringify({ movements: found }) } }] });
+  }) as typeof fetch;
+  const today = todayISO();
+  const item = (o: object) => ({ direction: 'out', settled: true, amount: 85, counterparty: 'Padaria', category: 'Alimentação', method: 'Pix', date: today, ...o });
+  const send = (u: string, mime: string, text = '') => handleMessage(u, { text, source: mime.startsWith('audio/') ? 'audio' : 'texto', file: { mime, name: 'x', data: Buffer.from('x') } });
+  try {
+    const u = await newUser('ia@t');
+    heard = 'gastei 85 na padaria e recebi 200 do João';
+    found = [item({}), item({ direction: 'in', amount: 200, counterparty: 'João', category: null, method: null })];
+    let r = (await send(u, 'audio/wav'))!;
+    assert.match(r.text, /no áudio[\s\S]*1\. Pago: R\$\s85,00, Padaria[\s\S]*2\. Recebido: R\$\s200,00, João/);
+    assert.equal((await all(u)).length, 0);
+    assert.ok(calls.every((c) => c.body.providerOptions.gateway.disallowPromptTraining));
+    await tap(u, 'v:ok');
+    const saved = await all(u);
+    assert.equal(saved.length, 2);
+    assert.ok(saved.every((t) => t.attachmentId));
+    const [m] = await withUser(u, (q) => q(`select text from messages where user_id=$1 and role='user' order by id limit 1`, [u]));
+    assert.equal(m.text, heard);
+
+    // Comprovante repetido avisa; correção escrita vale; descartar não grava.
+    found = [item({})];
+    r = (await send(u, 'image/jpeg'))!;
+    assert.match(r.text, /já existe um lançamento parecido/);
+    assert.match((await say(u, '90'))!, /R\$\s90,00, Padaria/);
+    assert.match((await say(u, 'para o Mercado Azul'))!, /R\$\s90,00, Mercado Azul/);
+    await say(u, 'confirmar');
+    assert.ok((await all(u)).some((t) => t.amountCents === 9000 && t.counterparty === 'Mercado Azul'));
+    await send(u, 'application/pdf');
+    assert.equal(calls.at(-1)!.body.messages[1].content[1].type, 'file');
+    assert.match((await say(u, 'não'))!, /Nada foi registrado/);
+    assert.equal((await all(u)).length, 3);
+
+    // Comprovante de uma conta em aberto dá baixa, sem duplicar.
+    await say(u, 'tenho 350 para pagar para a Enel dia 20');
+    found = [item({ amount: 350, counterparty: 'Enel' })];
+    await send(u, 'image/png');
+    assert.match((await tap(u, 'v:ok'))!.text, /Baixa feita/);
+
+    // Pergunta falada é respondida; sem campo obrigatório, ele pergunta depois de confirmar.
+    heard = 'quanto gastei este mês?';
+    assert.match((await send(u, 'audio/wav'))!.text, /Você gastou/);
+    heard = 'trinta reais'; found = [item({ direction: null, settled: null, amount: 30, counterparty: null })];
+    await send(u, 'audio/wav');
+    assert.match((await tap(u, 'v:ok'))!.text, /o que aconteceu/);
+    await say(u, 'cancelar');
+
+    // Falhas: segundo modelo de voz, IA fora do ar e imagem sem valor.
+    down = /mai-transcribe/; heard = 'paguei 12 no café'; found = [item({ amount: 12, counterparty: 'Café' })];
+    assert.match((await send(u, 'audio/wav'))!.text, /12,00/);
+    await tap(u, 'v:no');
+    const before = (await all(u)).length;
+    down = /chat\/completions/;
+    assert.match((await send(u, 'audio/wav'))!.text, /Entendi no áudio/);
+    await tap(u, 'v:no');
+    down = /./;
+    assert.match((await send(u, 'image/jpeg'))!.text, /não consegui ler agora/);
+    assert.match((await say(u, 'paguei 40 no mercado'))!, /Registrado/);
+    down = null; found = [];
+    assert.match((await send(u, 'image/jpeg'))!.text, /não encontrei um valor/);
+    assert.equal((await all(u)).length, before + 1);
+    assert.match((await say(u, 'planejar a semana'))!, /Plano até/);
+
+    assert.deepEqual(toDrafts({ movements: [{ amount: -1 }, { amount: 'x' }, { amount: 10, category: 'Inventada', method: 'Cheque', date: '2026-99-01', direction: 'up' }] }, today).map((d) => [d.amountCents, d.category, d.paymentMethod, d.factDate, d.direction]), [[1000, null, null, null, null]]);
+  } finally { globalThis.fetch = real; delete process.env.AI_GATEWAY_API_KEY; }
+});

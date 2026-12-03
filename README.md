@@ -52,6 +52,16 @@ Com `DATABASE_URL` preenchida, `npm run dev` usa o banco de verdade.
 
 A Uazapi não é a API oficial do WhatsApp, e o número pode ser bloqueado. Arquivos recebidos ficam 2 dias em um endereço público nos servidores dela. A alternativa oficial está abaixo.
 
+## Áudio e comprovantes
+
+No chat do app e no WhatsApp, a pessoa manda um áudio, a foto de um comprovante ou um PDF. O Profit mostra o que entendeu, com um ou vários lançamentos, e só grava depois de "Confirmar".
+
+- Usa o AI Gateway da Vercel: Microsoft (com OpenAI de reserva) para áudio e OpenAI para imagem e PDF, com pedido de não treinar com os dados. Os arquivos passam pela Vercel e por esses provedores.
+- Na Vercel não precisa de chave: a credencial é a do próprio projeto (OIDC, ligada por padrão). No computador, preencha `AI_GATEWAY_API_KEY` se quiser testar.
+- O plano gratuito inclui US$ 5 por mês, só para alguns modelos. A Vercel exige um cartão cadastrado para liberar esse crédito. Acabou o crédito, a leitura para e o resto do app continua. Comprar créditos encerra o benefício mensal gratuito.
+- Cada pessoa pode enviar até 30 arquivos a cada 15 minutos.
+- "planejar a semana" mostra quanto sobra por dia depois das contas.
+
 ## Avisos automáticos
 
 Cada pessoa liga os seus em Perfil ou escrevendo "avisos" na conversa. "parar avisos" desliga tudo.
@@ -94,11 +104,12 @@ Usa a WhatsApp Cloud API oficial da Meta. Você precisa de uma conta Meta Busine
 - `lib/documents.ts` gera os arquivos. `lib/whatsapp.ts` recebe e envia pela Meta.
 - `lib/finance.ts` calcula saldos e alertas. `lib/db.ts` isola cada usuário com políticas de linha do Postgres.
 
-Nenhuma IA externa é usada: frases e perguntas são entendidas por regras.
+Frases digitadas e perguntas são entendidas por regras. IA só lê áudio e comprovante, como descrito acima.
 
 ## Limites atuais
 
-- Áudio no WhatsApp é guardado, mas não transcrito. No app, o ditado usa o reconhecimento de voz do navegador, que pode enviar a voz ao fabricante dele.
+- A leitura de áudio e comprovante depende do crédito do AI Gateway. Sem ela, o app guarda o arquivo e pede o valor por escrito; no computador local sem chave, o áudio usa o ditado do navegador, que pode enviar a voz ao fabricante dele.
+- Arquivos têm limite de 4 MB e áudios gravados no app, de 90 segundos.
 - Fora os avisos que a pessoa ligou, o assistente só responde quando ela escreve.
 - Os documentos são registros pessoais, não documentos bancários.
 - Compra no crédito sai do saldo na data da compra. Não há parcelamento, conta recorrente, pagamento parcial nem recuperação de senha.
