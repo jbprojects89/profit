@@ -1,6 +1,8 @@
 import { randomInt } from 'node:crypto';
 import { currentUser, fail } from '../../../lib/auth.ts';
 import { system } from '../../../lib/db.ts';
+import { openToAll, publicNumber, uazapiReady } from '../../../lib/uazapi.ts';
+import { whatsappReady } from '../../../lib/whatsapp.ts';
 
 export async function POST(req: Request) {
   const userId = await currentUser();
@@ -16,8 +18,8 @@ export async function POST(req: Request) {
     await system((q) => q(
       `update users set link_code=$2, link_code_expires=now() + interval '10 minutes' where id=$1`, [userId, code]));
     // Só dígitos, com DDI: é o número que o usuário abre no WhatsApp.
-    const number = (process.env.WHATSAPP_PUBLIC_NUMBER ?? '').replace(/\D/g, '');
-    return Response.json({ code, link: number ? `https://wa.me/${number}?text=vincular%20${code}` : null });
+    const number = publicNumber();
+    return Response.json({ code, self: uazapiReady() && !openToAll() && !whatsappReady(), link: number ? `https://wa.me/${number}?text=vincular%20${code}` : null });
   }
   if (b.action === 'desvincular-whatsapp') {
     // Conta criada pelo WhatsApp não tem senha: sem o número, ninguém mais entraria nela.

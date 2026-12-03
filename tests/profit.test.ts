@@ -205,7 +205,7 @@ test('WhatsApp: vincula, mostra menu, entrega PDF e respeita limites da Meta', a
 test('Uazapi: cria conta, conversa, entrega PDF, dá acesso e junta com a conta vinculada', async () => {
   const { receiveUazapi, toInbound } = await import('../lib/uazapi.ts');
   const { useLoginLink } = await import('../lib/links.ts');
-  Object.assign(process.env, { UAZAPI_URL: 'https://teste.uazapi.com/', UAZAPI_TOKEN: 'tk', APP_URL: 'https://app.test' });
+  Object.assign(process.env, { UAZAPI_URL: 'https://teste.uazapi.com/', UAZAPI_TOKEN: 'tk', UAZAPI_MODE: 'publico', APP_URL: 'https://app.test' });
   const real = globalThis.fetch;
   const sent: { path: string; body: any }[] = [];
   let menuOk = true;
@@ -264,6 +264,34 @@ test('Uazapi: cria conta, conversa, entrega PDF, dá acesso e junta com a conta 
     assert.equal((await owner()).id, main);
     assert.equal((await all(main)).length, 2);
     assert.equal((await system((q) => q('select 1 from users where id=$1', [auto.id]))).length, 0);
+  } finally { globalThis.fetch = real; }
+});
+
+test('Uazapi em número pessoal: só a conversa consigo mesmo, sem responder a si', async () => {
+  const { publicNumber, receiveUazapi, toInbound } = await import('../lib/uazapi.ts');
+  Object.assign(process.env, { UAZAPI_URL: 'https://teste.uazapi.com', UAZAPI_TOKEN: 'tk', WHATSAPP_PUBLIC_NUMBER: '5521977776666' });
+  delete process.env.UAZAPI_MODE;
+  assert.equal(publicNumber(), '');
+  const me = '5521977776666', mine = `${me}@s.whatsapp.net`, friend = '5521911112222@s.whatsapp.net';
+  const base = { messageid: 'p', chatid: mine, sender: mine, sender_pn: mine, senderName: 'Eu', fromMe: true, messageType: 'Conversation', text: 'oi' };
+  assert.equal(toInbound(base, me)!.from, me);
+  assert.ok(toInbound({ ...base, chatid: '77@lid', sender_lid: '77:3@lid' }, me));
+  for (const over of [
+    { chatid: friend, sender: friend, sender_pn: friend, fromMe: false }, { chatid: friend }, { chatid: '88@lid', sender_lid: '77@lid' },
+    { chatid: mine, fromMe: false }, { wasSentByApi: true }, { track_source: 'profit' }, { isGroup: true }, { chatid: '1@g.us' },
+  ]) assert.equal(toInbound({ ...base, ...over }, me), null, JSON.stringify(over));
+  assert.equal(toInbound(base, ''), null);
+
+  const real = globalThis.fetch;
+  const sent: any[] = [];
+  globalThis.fetch = (async (_url: any, init: any) => { sent.push(JSON.parse(init.body)); return new Response('{}'); }) as typeof fetch;
+  try {
+    await receiveUazapi({ ...base, messageid: 'p0' }, me);
+    assert.ok(sent.every((b) => b.number === me && b.track_source === 'profit' && !b.choices));
+    await receiveUazapi({ ...base, messageid: 'p1', text: 'Registrar' }, me);
+    assert.match(sent.at(-1).text, /O que aconteceu/);
+    for (let i = 2; i < 60; i++) await receiveUazapi({ ...base, messageid: `p${i}` }, me);
+    assert.ok(sent.length < 35, `o freio deveria parar: ${sent.length}`);
   } finally { globalThis.fetch = real; }
 });
 

@@ -50,6 +50,7 @@ Servidores em `.claude/launch.json`: `profit` (3000), `profit-teste` (3100, banc
 - Toda tabela nova liga RLS e não dá acesso a `anon` nem `authenticated`.
 - Mudança no esquema entra como nova versão em `lib/db.ts`, depois de `UPGRADE`, sem editar as anteriores. A versão é reconhecida pela última tabela que cria. Aplique a mesma mudança no Supabase e avise antes de qualquer comando destrutivo.
 - O webhook da Uazapi só aceita eventos com o token da instância. Não registre o corpo do evento em log, pois ele contém o token.
+- O número atual da Uazapi é pessoal. O modo pessoal é o padrão; não ligue `UAZAPI_MODE=publico` sem pedido explícito. O Profit nunca pode responder às próprias mensagens (`wasSentByApi`, `track_source` e o freio em `lib/channel.ts`).
 - Conta criada pelo WhatsApp não tem senha (`password_hash` nulo).
 - Segredos ficam em `.env.local` ou na Vercel. Não peça nem repita chaves na conversa.
 

@@ -171,7 +171,7 @@ function Bills({ state, run, onOpen, onNew }: Common) {
 }
 
 function Profile({ state, run, motion: [motionOn, setMotion] }: Common) {
-  const [link, setLink] = useState<{ code: string; link: string | null } | null>(null);
+  const [link, setLink] = useState<{ code: string; self: boolean; link: string | null } | null>(null);
   const [msg, setMsg] = useState('');
   const month = state.summary.today.slice(0, 7);
   const u = state.user;
@@ -186,7 +186,7 @@ function Profile({ state, run, motion: [motionOn, setMotion] }: Common) {
         ) : !state.whatsappReady ? (
           <p>O número do Profit ainda não foi configurado neste servidor. Os passos estão no README do projeto.</p>
         ) : link ? (
-          <><p>Envie <b>vincular {link.code}</b> para o número do Profit em até 10 minutos.</p>
+          <><p>Envie <b>vincular {link.code}</b> {link.self ? 'na sua conversa com você mesmo no WhatsApp' : 'para o número do Profit'} em até 10 minutos.</p>
             {link.link && <a className="btn primary" href={link.link} target="_blank" rel="noreferrer">Abrir no WhatsApp</a>}</>
         ) : (
           <><p>Registre, pergunte e receba extratos pela conversa.</p>

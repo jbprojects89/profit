@@ -14,7 +14,7 @@ export async function POST(req: Request) {
     return new Response('Proibido', { status: 401 });
   // A Uazapi espera resposta rápida; o processamento segue depois do 200.
   if (body.EventType === 'messages' && body.message) after(async () => {
-    try { await receiveUazapi(body.message); } catch (e) { console.error('Falha ao processar Uazapi:', e instanceof Error ? e.message : e); }
+    try { await receiveUazapi(body.message, String(body.owner ?? '')); } catch (e) { console.error('Falha ao processar Uazapi:', e instanceof Error ? e.message : e); }
   });
   return Response.json({ ok: true });
 }

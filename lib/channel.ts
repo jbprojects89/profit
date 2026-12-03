@@ -47,6 +47,10 @@ export async function receiveFrom(ch: Channel, m: Inbound) {
     ].join('\n'));
   }
   if (!userId) return;
+  // Freio contra conversa de robô com robô: acima de 30 mensagens por minuto, silêncio.
+  const [{ n }] = await withUser(userId, (q) => q(
+    `select count(*)::int as n from messages where user_id=$1 and role='user' and source='whatsapp' and created_at > now() - interval '1 minute'`, [userId]));
+  if (n >= 30) return;
 
   if (m.option === WEB.id || WEB_TEXT.test(text)) {
     if (!(await allowAttempt(`link:${m.from}`))) return send(ch, m.from, null, { text: 'Muitos pedidos de link. Aguarde 15 minutos.' });

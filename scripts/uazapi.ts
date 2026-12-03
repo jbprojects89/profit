@@ -1,5 +1,5 @@
 // Aponta o webhook da instância para o app publicado: npm run uazapi -- https://seu-dominio
-import { uazapi, uazapiReady } from '../lib/uazapi.ts';
+import { openToAll, uazapi, uazapiReady } from '../lib/uazapi.ts';
 
 if (!uazapiReady()) {
   console.error('Preencha UAZAPI_URL e UAZAPI_TOKEN em .env.local.');
@@ -20,7 +20,10 @@ if (!site) {
   process.exit(1);
 } else {
   const url = `${site.replace(/\/$/, '')}/api/uazapi`;
-  const res = await uazapi('/webhook', { enabled: true, url, events: ['messages'], excludeMessages: ['wasSentByApi', 'isGroupYes'] });
+  // No modo pessoal, as mensagens de outras pessoas nem saem da Uazapi.
+  const excludeMessages = ['wasSentByApi', 'isGroupYes', ...(openToAll() ? [] : ['fromMeNo'])];
+  console.log(openToAll() ? 'Modo público: responde a qualquer pessoa.' : 'Modo pessoal: só a conversa consigo mesmo.');
+  const res = await uazapi('/webhook', { enabled: true, url, events: ['messages'], excludeMessages });
   console.log(res.ok ? `Webhook ligado em ${url}` : `A Uazapi recusou o webhook: ${res.status}`);
   if (!res.ok) process.exit(1);
 }

@@ -34,14 +34,21 @@ As tabelas já estão no projeto Profit. Em um projeto novo, o app cria tudo no 
 
 Com `DATABASE_URL` preenchida, `npm run dev` usa o banco de verdade.
 
+## Compartilhar com outras pessoas
+
+- **Pelo site:** envie o endereço do app. Cada pessoa cria a própria conta com e-mail e senha, e uma não vê os dados da outra. Não há recuperação de senha.
+- **Pelo WhatsApp:** conecte um número exclusivo à Uazapi e use `UAZAPI_MODE=publico`. Não faça isso com um número pessoal.
+
 ## WhatsApp pela Uazapi
 
-Quem manda a primeira mensagem ganha uma conta, criada pelo número. "abrir o app" devolve um link de acesso de 10 minutos. Quem já tem conta com e-mail vincula o número em Perfil, e os dados da conta automática vão junto.
+**Modo pessoal (padrão):** com UAZAPI_MODE vazia, o Profit só responde na conversa do dono do número consigo mesmo. As mensagens de outras pessoas nem saem da Uazapi, e o número não aparece no site. As opções vêm escritas, e você responde com o título. O que você anotar nessa conversa também é lido e guardado pelo Profit.
 
-1. Use um **número só para o Profit**. Toda pessoa que escrever para ele recebe resposta e ganha uma conta.
+**Modo público:** com UAZAPI_MODE=publico, quem manda a primeira mensagem ganha uma conta, criada pelo número. "abrir o app" devolve um link de acesso de 10 minutos. Quem já tem conta com e-mail vincula o número em Perfil, e os dados da conta automática vão junto.
+
+1. No modo público, use um **número só para o Profit**. Toda pessoa que escrever para ele recebe resposta e ganha uma conta.
 2. Na Uazapi, crie a instância e conecte o número pelo QR code.
 3. Preencha `UAZAPI_URL`, `UAZAPI_TOKEN` (o da instância, não o `admintoken`) e `WHATSAPP_PUBLIC_NUMBER`.
-4. Publique o app e rode `npm run uazapi -- https://seu-dominio`. O webhook fica em `/api/uazapi`.
+4. Publique o app. Mudou o modo? Mude no .env.local e na Vercel. Depois rode `npm run uazapi -- https://seu-dominio`. O webhook fica em `/api/uazapi`.
 
 A Uazapi não é a API oficial do WhatsApp, e o número pode ser bloqueado. Arquivos recebidos ficam 2 dias em um endereço público nos servidores dela. A alternativa oficial está abaixo.
 
