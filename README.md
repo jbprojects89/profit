@@ -54,7 +54,7 @@ A Uazapi não é a API oficial do WhatsApp, e o número pode ser bloqueado. Arqu
 
 ## Áudio e comprovantes
 
-No chat do app e no WhatsApp, a pessoa manda um áudio, a foto de um comprovante ou um PDF. O Profit mostra o que entendeu, com um ou vários lançamentos, e só grava depois de "Confirmar".
+No chat do app e no WhatsApp, a pessoa manda um áudio, a foto de um comprovante ou um PDF. O Profit grava direto, com um ou vários lançamentos, e mostra o que registrou. "Desfazer" reverte tudo o que veio naquela mensagem. Se faltar o valor ou não der para saber se entrou ou saiu, ele pergunta. Se já houver um lançamento igual, ele avisa.
 
 - Usa o AI Gateway da Vercel: Microsoft (com OpenAI de reserva) para áudio e OpenAI para imagem e PDF, com pedido de não treinar com os dados. Os arquivos passam pela Vercel e por esses provedores.
 - Na Vercel não precisa de chave: a credencial é a do próprio projeto (OIDC, ligada por padrão). No computador, preencha `AI_GATEWAY_API_KEY` se quiser testar.

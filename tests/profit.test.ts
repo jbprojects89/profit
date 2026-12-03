@@ -360,7 +360,7 @@ test('banco local escolhido vence a DATABASE_URL', async () => {
   assert.equal(out.trim(), '7');
 });
 
-test('IA: áudio e comprovante são lidos, conferidos e só gravados com confirmação', async () => {
+test('IA: áudio e comprovante são lidos e gravados direto, com desfazer por mensagem', async () => {
   const { toDrafts } = await import('../lib/ai.ts');
   const real = globalThis.fetch;
   const calls: { url: string; headers: any; body: any }[] = [];
@@ -382,57 +382,57 @@ test('IA: áudio e comprovante são lidos, conferidos e só gravados com confirm
     heard = 'gastei 85 na padaria e recebi 200 do João';
     found = [item({}), item({ direction: 'in', amount: 200, counterparty: 'João', category: null, method: null })];
     let r = (await send(u, 'audio/wav'))!;
-    assert.match(r.text, /no áudio[\s\S]*1\. Pago: R\$\s85,00, Padaria[\s\S]*2\. Recebido: R\$\s200,00, João/);
-    assert.equal((await all(u)).length, 0);
+    assert.match(r.text, /Registrado: Pago, R\$\s85,00 \(Padaria\) via Pix\.\nRegistrado: Recebido, R\$\s200,00 \(João\)/);
+    assert.ok(!r.options!.some((o) => /Confirmar|Descartar/.test(o.title)));
     assert.ok(calls.every((c) => c.body.providerOptions.gateway.disallowPromptTraining));
-    await tap(u, 'v:ok');
-    const saved = await all(u);
+    let saved = await all(u);
     assert.equal(saved.length, 2);
     assert.ok(saved.every((t) => t.attachmentId));
     const [m] = await withUser(u, (q) => q(`select text from messages where user_id=$1 and role='user' order by id limit 1`, [u]));
     assert.equal(m.text, heard);
 
-    // Comprovante repetido avisa; correção escrita vale; descartar não grava.
+    // Desfazer reverte a mensagem inteira, e só ela.
+    await say(u, 'recebi 10');
+    await send(u, 'audio/wav');
+    assert.equal((await all(u)).length, 5);
+    assert.match((await say(u, 'desfazer'))!, /João.*Padaria/);
+    assert.equal((await all(u)).length, 3);
+    assert.match((await say(u, 'desfazer'))!, /Não há lançamento recente/);
+
+    // Comprovante repetido é gravado com aviso; PDF segue como arquivo.
     found = [item({})];
-    r = (await send(u, 'image/jpeg'))!;
-    assert.match(r.text, /já existe um lançamento parecido/);
-    assert.match((await say(u, '90'))!, /R\$\s90,00, Padaria/);
-    assert.match((await say(u, 'para o Mercado Azul'))!, /R\$\s90,00, Mercado Azul/);
-    await say(u, 'confirmar');
-    assert.ok((await all(u)).some((t) => t.amountCents === 9000 && t.counterparty === 'Mercado Azul'));
-    await send(u, 'application/pdf');
+    assert.match((await send(u, 'application/pdf'))!.text, /já havia um lançamento igual/);
     assert.equal(calls.at(-1)!.body.messages[1].content[1].type, 'file');
-    assert.match((await say(u, 'não'))!, /Nada foi registrado/);
+    await say(u, 'desfazer');
     assert.equal((await all(u)).length, 3);
 
-    // Comprovante de uma conta em aberto dá baixa, sem duplicar.
+    // Comprovante de uma conta em aberto dá baixa, sem duplicar, e o desfazer reabre a conta.
     await say(u, 'tenho 350 para pagar para a Enel dia 20');
     found = [item({ amount: 350, counterparty: 'Enel' })];
-    await send(u, 'image/png');
-    assert.match((await tap(u, 'v:ok'))!.text, /Baixa feita/);
+    assert.match((await send(u, 'image/png'))!.text, /Baixa feita/);
+    assert.match((await say(u, 'desfazer'))!, /voltou para "A Pagar"/);
 
-    // Pergunta falada é respondida; sem campo obrigatório, ele pergunta depois de confirmar.
+    // Pergunta falada é respondida; sem saber se entrou ou saiu, ele pergunta em vez de gravar.
     heard = 'quanto gastei este mês?';
     assert.match((await send(u, 'audio/wav'))!.text, /Você gastou/);
+    saved = await all(u);
     heard = 'trinta reais'; found = [item({ direction: null, settled: null, amount: 30, counterparty: null })];
-    await send(u, 'audio/wav');
-    assert.match((await tap(u, 'v:ok'))!.text, /o que aconteceu/);
+    assert.match((await send(u, 'audio/wav'))!.text, /o que aconteceu/);
+    assert.equal((await all(u)).length, saved.length);
     await say(u, 'cancelar');
 
     // Falhas: segundo modelo de voz, IA fora do ar e imagem sem valor.
     down = /mai-transcribe/; heard = 'paguei 12 no café'; found = [item({ amount: 12, counterparty: 'Café' })];
-    assert.match((await send(u, 'audio/wav'))!.text, /12,00/);
-    await tap(u, 'v:no');
+    assert.match((await send(u, 'audio/wav'))!.text, /Registrado: Pago, R\$\s12,00/);
     const before = (await all(u)).length;
     down = /chat\/completions/;
-    assert.match((await send(u, 'audio/wav'))!.text, /Entendi no áudio/);
-    await tap(u, 'v:no');
+    assert.match((await send(u, 'audio/wav'))!.text, /Registrado: Pago, R\$\s12,00/);
     down = /./;
     assert.match((await send(u, 'image/jpeg'))!.text, /não consegui ler agora/);
     assert.match((await say(u, 'paguei 40 no mercado'))!, /Registrado/);
     down = null; found = [];
     assert.match((await send(u, 'image/jpeg'))!.text, /não encontrei um valor/);
-    assert.equal((await all(u)).length, before + 1);
+    assert.equal((await all(u)).length, before + 2);
     assert.match((await say(u, 'planejar a semana'))!, /Plano até/);
 
     // Ditado do navegador: reserva quando a IA não ouve, ignorado quando ela ouve, e também pede confirmação.
@@ -441,9 +441,7 @@ test('IA: áudio e comprovante são lidos, conferidos e só gravados com confirm
     down = /./;
     r = (await voice('paguei 15 no lanche e recebi 20 da Ana'))!;
     assert.equal(r.heardByAi, false);
-    assert.match(r.text, /Entendi no áudio[\s\S]*15,00[\s\S]*20,00, Ana/);
-    assert.equal((await all(u)).length, total);
-    await tap(u, 'v:ok');
+    assert.match(r.text, /Registrado[\s\S]*15,00[\s\S]*20,00 \(Ana\)/);
     assert.equal((await all(u)).length, total + 2);
     assert.match((await voice(''))!.text, /não consegui ler agora/);
     await say(u, 'cancelar');
@@ -452,7 +450,6 @@ test('IA: áudio e comprovante são lidos, conferidos e só gravados com confirm
     assert.equal(r.heardByAi, true);
     assert.match(r.text, /33,00/);
     assert.ok(!/99/.test(r.text));
-    await tap(u, 'v:no');
     assert.deepEqual(toDrafts({ movements: [{ amount: -1 }, { amount: 'x' }, { amount: 10, category: 'Inventada', method: 'Cheque', date: '2026-99-01', direction: 'up' }] }, today).map((d) => [d.amountCents, d.category, d.paymentMethod, d.factDate, d.direction]), [[1000, null, null, null, null]]);
   } finally { globalThis.fetch = real; delete process.env.AI_GATEWAY_API_KEY; }
 });
@@ -470,14 +467,11 @@ test('fala vira lançamento: valor por extenso, "anota aí" e ditado sem gravaç
   ]) assert.equal(spokenToText(said), want);
   const u = await newUser('fala@t');
   const speak = (text: string) => handleMessage(u, { text, source: 'audio' });
-  assert.match((await speak('Gastei R$45 aqui na padaria. Anota aí.'))!.text, /Entendi no áudio:\nPago: R\$\s45,00, Padaria/);
-  assert.equal((await all(u)).length, 0);
-  const r = (await speak('confirmar'))!;
+  const r = (await speak('Gastei R$45 aqui na padaria. Anota aí.'))!;
   assert.match(r.text, /Registrado: Pago[\s\S]*Saldo atual: -R\$\s45,00/);
   assert.equal(summarize(await all(u), 0).balance, -4500);
-  assert.match((await speak('paguei a padaria'))!.text, /Faltou o valor/);
-  assert.match((await speak('trinta'))!.text, /R\$\s30,00, Padaria/);
-  await speak('sim');
+  assert.match((await speak('paguei a padaria'))!.text, /Qual foi o valor/);
+  assert.match((await speak('trinta'))!.text, /Registrado: Pago, R\$\s30,00 \(Padaria\)/);
   assert.equal(summarize(await all(u), 0).balance, -7500);
   assert.match((await speak('quanto gastei este mês?'))!.text, /75,00/);
 });

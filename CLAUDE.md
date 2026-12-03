@@ -41,7 +41,7 @@ Servidores em `.claude/launch.json`: `profit` (3000), `profit-teste` (3100, banc
 
 - Imports relativos levam extensão (`./db.ts`, `./ui.tsx`). Testes e scripts rodam direto no Node, sem compilar, então evite sintaxe que exige transformação, como `enum`. Em `lib/`, módulos do Next são importados com `.js` (`next/headers.js`).
 - Dinheiro é sempre inteiro em centavos. Use `money` e `parseBRL`, de `lib/format.ts`.
-- IA só em `lib/ai.ts`, e só para ouvir áudio e ler comprovante, pelo AI Gateway da Vercel, sempre com `disallowPromptTraining`. Não use Gemini. O que ela devolve passa por `toDrafts` e espera a pessoa confirmar (`review`). Frases digitadas são entendidas por regras, e saldos são calculados, nunca gerados.
+- IA só em `lib/ai.ts`, e só para ouvir áudio e ler comprovante, pelo AI Gateway da Vercel, sempre com `disallowPromptTraining`. Não use Gemini. O que ela devolve passa por `toDrafts` e é gravado direto, a pedido do dono: não crie etapa de Confirmar. A rede de segurança é o Desfazer, que reverte a mensagem inteira. Frases digitadas são entendidas por regras, e saldos são calculados, nunca gerados.
 - Use modelos do crédito gratuito do AI Gateway; trocar por modelo pago exige pedido explícito.
 - Criar, editar, quitar e excluir lançamentos passa por `lib/finance.ts`, que grava a trilha em `events`.
 - App e WhatsApp usam o mesmo `handleMessage`. Opções novas respeitam os limites: título de 20 caracteres em botão e 24 em lista, descrição de 72, 10 linhas.

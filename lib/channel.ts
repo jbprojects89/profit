@@ -42,7 +42,7 @@ export async function receiveFrom(ch: Channel, m: Inbound) {
     userId = created?.id ?? await findUser(m.from);
     if (created) await ch.text(m.from, [
       `Olá, ${name.split(' ')[0]}. Sou o Profit, seu assistente financeiro, e criei uma conta para este número.`,
-      'Guardo aqui os lançamentos e arquivos que você me mandar. Áudios e comprovantes são lidos por IA externa, e nada é registrado sem você confirmar. Para ver no navegador, escreva "abrir o app".',
+      'Guardo aqui os lançamentos e arquivos que você me mandar. Áudios e comprovantes são lidos por IA externa. Se algo sair errado, escreva "desfazer". Para ver no navegador, escreva "abrir o app".',
       'Já tem conta com e-mail? No app, abra Perfil, toque em Conectar WhatsApp e me mande o código.',
     ].join('\n'));
   }

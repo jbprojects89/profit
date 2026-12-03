@@ -69,19 +69,30 @@ export async function deleteTransaction(q: Query, userId: string, t: Transaction
   await log(q, userId, t.id, 'excluido', o, t, null);
 }
 
-/** Reverte o último lançamento ou quitação, se nada foi alterado depois. */
+/**
+ * Reverte o que a última mensagem lançou ou quitou, se nada foi alterado depois. Um áudio com três gastos é desfeito inteiro:
+ * eventos da mesma transação do banco têm o mesmo xmin. O limite de tempo protege de uma migração que regrave a trilha toda.
+ */
 export async function undoLast(q: Query, userId: string, o: Origin): Promise<string | null> {
-  const [e] = await q('select * from events where user_id=$1 order by id desc limit 1', [userId]);
-  if (!e || (e.type !== 'criado' && e.type !== 'quitado')) return null;
-  const cur = await getTransaction(q, userId, e.transaction_id);
-  if (!cur) return null;
-  if (e.type === 'criado') {
-    await deleteTransaction(q, userId, cur, o);
-    return `Desfeito: removi ${describe(cur)}.`;
+  const events = await q(
+    `with last as (select xmin::text as tx, created_at from events where user_id=$1 order by id desc limit 1)
+     select e.* from events e, last where e.user_id=$1 and e.xmin::text = last.tx and e.created_at > last.created_at - interval '10 seconds'
+     order by e.id desc`, [userId]);
+  if (!events.length || events.some((e) => e.type !== 'criado' && e.type !== 'quitado')) return null;
+  const done: string[] = [];
+  for (const e of events) {
+    const cur = await getTransaction(q, userId, e.transaction_id);
+    if (!cur) continue;
+    if (e.type === 'criado') {
+      await deleteTransaction(q, userId, cur, o);
+      done.push(`removi ${describe(cur)}`);
+    } else {
+      const { id: _id, status: _status, ...old } = e.before as Transaction;
+      const back = await updateTransaction(q, userId, cur, old, o, 'reaberto');
+      done.push(`${describe(back)} voltou para "${back.status}"`);
+    }
   }
-  const { id: _id, status: _status, ...old } = e.before as Transaction;
-  const back = await updateTransaction(q, userId, cur, old, o, 'reaberto');
-  return `Desfeito: ${describe(back)} voltou para "${back.status}".`;
+  return done.length ? `Desfeito: ${done.join('; ')}.` : null;
 }
 
 export const describe = (t: Transaction) => {

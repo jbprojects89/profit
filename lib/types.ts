@@ -39,8 +39,6 @@ export type Draft = {
   /** Pendência que talvez seja esta; aguardando "sim" ou "não". */
   candidateId?: string | null;
   candidateRejected?: boolean;
-  /** Lido por IA: espera a pessoa confirmar antes de virar lançamento. */
-  review?: 'audio' | 'arquivo';
 };
 
 export type Intent =

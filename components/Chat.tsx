@@ -99,7 +99,7 @@ export default function Chat({ state, run, visible }: { state: AppState; run: Ru
       {file && <p className="picked">{file.name} <button className="link" onClick={() => setFile(null)}>Remover</button></p>}
       {(rec || (state.ai && file)) && <p className="note">{rec && !(state.ai && aiHears()) && canDictate()
         ? 'Fale e confira o texto abaixo. O ditado é do navegador, que pode enviar a voz ao fabricante dele.'
-        : `${rec || file?.type.startsWith('audio/') ? 'O áudio' : 'O arquivo'} será lido por IA externa, pela Vercel, com pedido para não treinar com ele.`} Nada é registrado sem você confirmar.</p>}
+        : `${rec || file?.type.startsWith('audio/') ? 'O áudio' : 'O arquivo'} será lido por IA externa, pela Vercel, com pedido para não treinar com ele.`} O lançamento é gravado direto; se errar, toque em Desfazer.</p>}
       <form className="composer" onSubmit={(e) => { e.preventDefault(); send(text, file); }}>
         {rec
           ? <button type="button" className="round" aria-label="Descartar gravação" onClick={rec.cancel}><Icon name="fechar" /></button>

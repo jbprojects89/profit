@@ -1,5 +1,5 @@
 // Leitura de áudio e comprovante pelo AI Gateway da Vercel. A IA só transcreve e extrai campos:
-// tudo é validado aqui, e nada entra nos lançamentos sem a pessoa confirmar.
+// tudo é validado aqui, gravado direto e reversível com Desfazer.
 import { isISODate } from './format.ts';
 import { documentRequest } from './menu.ts';
 import { parseCommand } from './parser.ts';

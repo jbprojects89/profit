@@ -7,7 +7,7 @@ import { allowAttempt } from './limits.ts';
 import { prefsMenu, readPrefs, savePrefs } from './notices.ts';
 import { parseLocal, parseMovement } from './parser.ts';
 import { answer, isQuestion } from './questions.ts';
-import { STATUS, type DocSpec, type Draft, type Intent, type Kind, type Option, type Reply, type Source, type Transaction } from './types.ts';
+import type { DocSpec, Draft, Intent, Kind, Option, Reply, Source, Transaction } from './types.ts';
 
 export type Incoming = {
   text: string;
@@ -23,14 +23,15 @@ export type Incoming = {
 type Ctx = {
   q: Query; userId: string; name: string; opening: number; today: string;
   origin: { source: Source; text: string }; attachmentId: string | null;
-  /** Veio por voz: o que for entendido é mostrado antes de gravar. */
+  /** Veio por voz: segue como uma frase escrita, mesmo com anexo. */
   audio: boolean;
 };
 
 const UUID = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
 
 const readDrafts = async (q: Query, userId: string): Promise<Draft[]> =>
-  (await q('select items from drafts where user_id=$1', [userId]))[0]?.items ?? [];
+  // Uma versão antiga deixava itens "review" esperando confirmação; eles não podem ser gravados sozinhos depois.
+  ((await q('select items from drafts where user_id=$1', [userId]))[0]?.items ?? []).filter((d: object) => !('review' in d));
 
 const writeDrafts = (q: Query, userId: string, items: Draft[]) =>
   items.length
@@ -117,11 +118,11 @@ export async function handleMessage(userId: string, input: Incoming): Promise<Re
     let reply: Reply;
     const pending = await readDrafts(q, userId);
     // Resposta falada a uma pergunta em aberto, como "120": segue como texto.
-    const answering = isAudio && pending.length > 0 && !pending[0].review && reading?.movements.length === 1 && reading.movements[0].direction === null;
+    const answering = isAudio && pending.length > 0 && reading?.movements.length === 1 && reading.movements[0].direction === null;
     if (reading?.movements.length && !answering) {
-      reply = await propose(ctx, reading.movements.map((m) => ({
-        ...m, attachmentId, source: input.source, originalText: input.text || `Lido do arquivo ${input.file!.name}`, review: isAudio ? 'audio' : 'arquivo',
-      })), pending);
+      reply = await register(ctx, [...reading.movements.map((m): Draft => ({
+        ...m, attachmentId, source: input.source, originalText: input.text || `Lido do arquivo ${input.file!.name}`,
+      })), ...pending.filter((d) => !isTemplate(d))]);
     } else if (input.file && !input.text) {
       await writeDrafts(q, userId, [blank({ attachmentId, source: input.source }), ...(await readDrafts(q, userId)).filter((d) => !isTemplate(d))]);
       reply = { text: reading?.problem ?? (isAudio
@@ -164,7 +165,6 @@ async function onOption(c: Ctx, id: string): Promise<Reply> {
   const cmd = id.match(/^cmd:(resumo|pagar|receber|ultimos|comprovantes|desfazer|cancelar|sim|nao|planejar)$/)?.[1];
   if (cmd) return command(c, cmd);
 
-  if (id === 'v:ok' || id === 'v:no') return decide(c, id === 'v:ok');
   const r = id.match(/^(r|a):(in|out)?:([01])?$/);
   if (r) {
     const chosen = { direction: (r[2] ?? null) as Draft['direction'], settled: r[3] === undefined ? null : r[3] === '1' };
@@ -262,7 +262,6 @@ async function command(c: Ctx, cmd: string): Promise<Reply> {
   }
   // "sim" ou "não" sobre uma pendência parecida
   const [head, ...rest] = await readDrafts(c.q, c.userId);
-  if (head?.review) return decide(c, cmd === 'sim');
   if (!head?.candidateId) return (head && question(head)) ?? { text: 'Não há pergunta em aberto.', options: [MENU] };
   if (cmd === 'sim') {
     const t = await getTransaction(c.q, c.userId, head.candidateId);
@@ -306,15 +305,6 @@ async function onText(c: Ctx, text: string): Promise<Reply> {
 
   const drafts = await readDrafts(c.q, c.userId);
   const [head, ...rest] = drafts;
-  if (head?.review) {
-    if (/^(?:confirm(?:a|ar|o|ado)|certo|esta certo|correto|pode (?:salvar|gravar|confirmar))$/.test(n)) return decide(c, true);
-    if (/^(?:descart(?:a|ar|e)|errado|esta errado)$/.test(n)) return decide(c, false);
-    const m = parseMovement(text, c.today);
-    const separate = m.amountCents !== null && kindOf(m) !== null;
-    const changes = Object.fromEntries(Object.entries(m).filter(([, v]) => v !== null));
-    if (!separate && !rest[0]?.review && Object.keys(changes).length) return propose(c, [{ ...head, ...changes }], rest);
-    if (!separate) return propose(c, [], drafts);
-  }
   const template = isTemplate(head);
   const movements = template && parsed.movements.length <= 1
     ? [parseMovement(text, c.today, head)].filter((m) => m.amountCents !== null || m.counterparty)
@@ -329,45 +319,10 @@ async function onText(c: Ctx, text: string): Promise<Reply> {
   }
   const fresh = movements.map((m): Draft => ({ ...m, originalText: text, source: c.origin.source, attachmentId: c.attachmentId }));
   const first = fresh[0];
-  // Um anexo solto à espera de explicação também conta como começo: o primeiro item fica com ele.
-  if (c.audio && (!head || (template && head.direction === null)))
-    return propose(c, fresh.map((d, i) => ({ ...d, attachmentId: (i === 0 && head?.attachmentId) || d.attachmentId, review: 'audio' as const })), rest);
   if (template) return register(c, [{ ...first, attachmentId: first.attachmentId ?? head.attachmentId }, ...fresh.slice(1), ...rest]);
   const standsAlone = first.amountCents !== null && kindOf(first) !== null && Boolean(first.counterparty || head?.amountCents);
-  return register(c, head && !head.candidateId && !head.review && fresh.length === 1 && !standsAlone
+  return register(c, head && !head.candidateId && fresh.length === 1 && !standsAlone
     ? [merge(head, first), ...rest] : [...fresh, ...drafts]);
-}
-
-/** Mostra o que a IA entendeu e espera o "sim". */
-async function propose(c: Ctx, items: Draft[], queue: Draft[]): Promise<Reply> {
-  const drafts = [...items, ...queue.filter((d) => !isTemplate(d))];
-  await writeDrafts(c.q, c.userId, drafts);
-  const review = drafts.filter((d) => d.review);
-  const all = await listTransactions(c.q, c.userId);
-  const lines = review.map((d, i) => {
-    const kind = kindOf(d);
-    const what = kind ? STATUS[kind] : d.direction === 'in' ? 'Entrada' : d.direction === 'out' ? 'Saída' : 'Sem dizer se entrou ou saiu';
-    const date = d.settled === false ? (d.dueDate ? `para ${shortDate(d.dueDate, c.today)}` : 'sem data') : `em ${shortDate(d.factDate ?? c.today, c.today)}`;
-    const same = all.some((t) => t.amountCents === d.amountCents && t.kind === kind && t.factDate === (d.factDate ?? c.today)
-      && (!d.counterparty || !t.counterparty || sameParty(d, t)));
-    return `${review.length > 1 ? `${i + 1}. ` : ''}${what}: ${[d.amountCents === null ? 'valor não informado' : money(d.amountCents), d.counterparty, d.paymentMethod, d.category].filter(Boolean).join(', ')}, ${date}`
-      + (same ? '\nAtenção: já existe um lançamento parecido com este.' : '');
-  });
-  return {
-    text: [`Entendi ${review[0]?.review === 'audio' ? 'no áudio' : 'no arquivo'}:`, ...lines,
-      review.length === 1 && review[0].amountCents === null ? 'Faltou o valor. Quanto foi? Escreva só o número, como "45".'
-        : review.length > 1 ? 'Posso registrar todos? Depois dá para editar cada um no app.' : 'Está certo? Para corrigir, escreva só o que muda, como "90" ou "para o João".'].join('\n'),
-    options: [...(review.some((d) => d.amountCents !== null) ? [{ id: 'v:ok', title: 'Confirmar' }] : []), { id: 'v:no', title: 'Descartar' }],
-  };
-}
-
-async function decide(c: Ctx, ok: boolean): Promise<Reply> {
-  const drafts = await readDrafts(c.q, c.userId);
-  const review = drafts.filter((d) => d.review), rest = drafts.filter((d) => !d.review);
-  if (!review.length) return { text: 'Não há nada esperando confirmação.', options: [MENU] };
-  if (ok) return register(c, [...review.map(({ review: _, ...d }) => d), ...rest]);
-  await writeDrafts(c.q, c.userId, rest);
-  return closing(c, ['Descartei. Nada foi registrado.'], rest, false);
 }
 
 /** Registra o que está completo, dá baixa em pendências e guarda o que falta para perguntar. */
@@ -375,8 +330,10 @@ async function register(c: Ctx, queue: Draft[]): Promise<Reply> {
   const { q, userId, today, origin } = c;
   const lines: string[] = [];
   const left: Draft[] = [];
+  // Com anexo, o mesmo comprovante pode ter sido enviado duas vezes.
+  const before = c.attachmentId ? await listTransactions(q, userId) : [];
   for (const d of queue) {
-    if (d.candidateId || d.review || isTemplate(d)) { left.push(d); continue; }
+    if (d.candidateId || isTemplate(d)) { left.push(d); continue; }
     const o = { source: d.source ?? origin.source, text: d.originalText };
     if (d.settled && d.direction && !d.candidateRejected) {
       const open = (await listTransactions(q, userId)).filter((t) => t.kind === (d.direction === 'in' ? 'a_receber' : 'a_pagar'));
@@ -396,8 +353,10 @@ async function register(c: Ctx, queue: Draft[]): Promise<Reply> {
       paymentMethod: d.paymentMethod, factDate: d.settled ? d.factDate ?? today : today,
       dueDate: d.settled ? null : d.dueDate, attachmentId: d.attachmentId ?? null,
     }, o);
-    const when = t.dueDate ? `, para ${shortDate(t.dueDate, today)}` : d.settled ? '' : ', sem data definida';
+    const when = t.dueDate ? `, para ${shortDate(t.dueDate, today)}` : !d.settled ? ', sem data definida' : t.factDate === today ? '' : `, em ${shortDate(t.factDate, today)}`;
     lines.push(`Registrado: ${t.status}, ${describe(t)}${t.paymentMethod ? ` via ${t.paymentMethod}` : ''}${when}.`);
+    if (before.some((b) => b.kind === t.kind && b.amountCents === t.amountCents && b.factDate === t.factDate && (!d.counterparty || !b.counterparty || sameParty(d, b))))
+      lines.push('Atenção: já havia um lançamento igual a este. Se for repetido, toque em Desfazer.');
   }
   await writeDrafts(q, userId, left);
   return closing(c, lines, left);
@@ -405,18 +364,14 @@ async function register(c: Ctx, queue: Draft[]): Promise<Reply> {
 
 const settledLine = (t: Transaction) => `Baixa feita: ${describe(t)} agora está como "${t.status}".`;
 
-async function closing(c: Ctx, lines: string[], left: Draft[], totals = true): Promise<Reply> {
+async function closing(c: Ctx, lines: string[], left: Draft[]): Promise<Reply> {
   const out = [...lines];
-  if (lines.length && totals) {
+  if (lines.length) {
     const { s } = await load(c);
     out.push(`Saldo atual: ${money(s.balance)}. Projetado: ${money(s.projected)} (a receber ${money(s.receivable)}, a pagar ${money(s.payable)}).`);
   }
   const next = left[0];
   if (!next) return { text: out.join('\n'), options: AFTER_SAVE };
-  if (next.review) {
-    const again = await propose(c, [], left);
-    return { ...again, text: [...out, again.text].join('\n') };
-  }
   const t = next.candidateId ? await getTransaction(c.q, c.userId, next.candidateId) : null;
   const ask: Reply = t
     ? { text: `Você tem ${describe(t)} a ${t.kind === 'a_pagar' ? 'pagar' : 'receber'}${t.dueDate ? ` em ${shortDate(t.dueDate, c.today)}` : ''}. É a mesma coisa?`,
