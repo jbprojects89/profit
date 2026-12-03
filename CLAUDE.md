@@ -1,0 +1,63 @@
+@AGENTS.md
+
+# Profit
+
+Assistente financeiro pessoal em português, pelo app e pelo WhatsApp. Next.js (App Router), React, TypeScript, Postgres. Textos da interface, comentários e documentação em português do Brasil.
+
+**Este arquivo tem no máximo 200 linhas.** Guarde aqui regras e o que não dá para descobrir lendo o código. Assunto longo vai para outro arquivo, citado em "Onde está cada coisa".
+
+## Regra de commits
+
+- Ao terminar cada funcionalidade nova ou correção pedida, faça um commit e envie ao GitHub (`git push`), sem esperar novo pedido.
+- Antes do commit: `npm run typecheck` e `npm test` passando. Mudou tela ou rota? Também `npm run build`.
+- Use só o `git`. Não use o GitHub CLI (`gh`).
+- Um commit por funcionalidade, com mensagem em português no formato `tipo: o que mudou`. Tipos: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`.
+- Confira `git status` e o diff antes. Nunca inclua `.env.local`, `.data/`, chaves, tokens ou dados de clientes.
+- Nunca use `push --force` nem reescreva o histórico enviado sem pedido explícito.
+- Se o push falhar, avise e deixe o commit local. Não contorne a falha.
+
+## Comandos
+
+- `npm run dev`: desenvolvimento em http://localhost:3000, dados em `.data/pg` se `DATABASE_URL` estiver vazia.
+- `npm run typecheck`, `npm test`, `npm run build`.
+- `npm run demo`: apaga e recria só a conta fictícia em `.data/demo`. Pare o servidor `profit-demo` antes.
+- `npm run uazapi`: mostra se o WhatsApp está conectado. Com `-- https://dominio`, liga o webhook.
+
+Servidores em `.claude/launch.json`: `profit` (3000), `profit-teste` (3100, banco em memória), `profit-demo` (3200, dados fictícios). Os dois últimos precisam de `npm run build`. Para testar, use-os; nunca `.data/pg` nem o Supabase.
+
+## Onde está cada coisa
+
+- `README.md`: instalação, Supabase, Uazapi, Meta, Vercel, demonstração e limites conhecidos.
+- `.env.example`: todas as variáveis, com explicação.
+- `lib/assistant.ts`: conversa. `lib/parser.ts`, `lib/questions.ts`, `lib/menu.ts`: frases, perguntas e menus.
+- `lib/channel.ts`: regras do WhatsApp (cadastro automático, vínculo, link de acesso). `lib/uazapi.ts` e `lib/whatsapp.ts` (Meta) só traduzem cada API.
+- `lib/finance.ts`: lançamentos, trilha e saldos. `lib/documents.ts`: PDF, imagem e planilha.
+- `lib/db.ts`: conexão, esquema e isolamento. `lib/auth.ts`, `lib/links.ts`: sessões e links de acesso.
+- `components/` e `app/globals.css`: telas. `tests/profit.test.ts`: testes.
+
+## Regras do código
+
+- Imports relativos levam extensão (`./db.ts`, `./ui.tsx`). Testes e scripts rodam direto no Node, sem compilar, então evite sintaxe que exige transformação, como `enum`. Em `lib/`, módulos do Next são importados com `.js` (`next/headers.js`).
+- Dinheiro é sempre inteiro em centavos. Use `money` e `parseBRL`, de `lib/format.ts`.
+- Sem IA externa: frases são entendidas por regras, e valores são calculados, nunca gerados.
+- Criar, editar, quitar e excluir lançamentos passa por `lib/finance.ts`, que grava a trilha em `events`.
+- App e WhatsApp usam o mesmo `handleMessage`. Opções novas respeitam os limites: título de 20 caracteres em botão e 24 em lista, descrição de 72, 10 linhas.
+
+## Banco e segurança
+
+- Supabase: projeto `Finbot`, usado só como Postgres. O app não usa a API pública nem as chaves `anon`.
+- Dados financeiros passam por `withUser`, que ativa o isolamento por usuário. `system` é só para contas, sessões e vínculo do WhatsApp.
+- Toda tabela nova liga RLS e não dá acesso a `anon` nem `authenticated`.
+- Mudança no esquema entra como nova versão em `lib/db.ts`, depois de `UPGRADE`, sem editar as anteriores. A versão é reconhecida pela última tabela que cria. Aplique a mesma mudança no Supabase e avise antes de qualquer comando destrutivo.
+- O webhook da Uazapi só aceita eventos com o token da instância. Não registre o corpo do evento em log, pois ele contém o token.
+- Conta criada pelo WhatsApp não tem senha (`password_hash` nulo).
+- Segredos ficam em `.env.local` ou na Vercel. Não peça nem repita chaves na conversa.
+
+## Interface
+
+- Celular primeiro. Cores vêm das variáveis em `:root`.
+- `.shell` fica presa à janela com `position: fixed`. Só `.screen`, `.log` e as folhas rolam. Não volte a usar `100dvh` nela.
+- Nada flutua sobre o conteúdo a partir do menu inferior. A entrada (`components/Auth.tsx`) cabe em uma tela.
+- Ao mexer no layout, confira 280×653, 320×480, 320×568, 360×640, 375×667, 412×915, 568×320, e larguras 768 e 1280: sem rolagem lateral, sem botão cortado, menu visível.
+- Movimento respeita `prefers-reduced-motion`, com a opção em Perfil (`useMotion`). Entradas animam só `transform`, nunca a partir de `opacity: 0`.
+- Fotos ficam em `public/img/`, de licença livre, com registro em `public/img/CREDITOS.md`. Não apresente pessoas das fotos como clientes.

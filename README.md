@@ -1,0 +1,89 @@
+# Profit
+
+Assistente financeiro pelo app e pelo WhatsApp: registra, responde perguntas e entrega documentos.
+
+## Rodar
+
+Precisa de Node 22.18 ou mais novo.
+
+```
+npm install
+npm run dev
+```
+
+Abra http://localhost:3000 e crie uma conta. Os dados ficam em `.data/`. `npm test` roda os testes.
+
+## Demonstração
+
+```
+npm run build
+npm run demo
+```
+
+Depois inicie a configuração `profit-demo` (`.claude/launch.json`) e abra http://localhost:3200. Entre com `demo@profit.test` e senha `demonstracao`. Os dados são inventados e ficam em `.data/demo`, separados dos seus. Rode `npm run demo` com esse servidor parado.
+
+As fotos são do Unsplash; os créditos estão em `public/img/CREDITOS.md`.
+
+## Banco no Supabase
+
+As tabelas já estão no projeto Finbot. Em um projeto novo, o app cria tudo no primeiro acesso.
+
+1. No painel do Supabase, abra o projeto e clique em Connect.
+2. Copie o endereço de **Transaction pooler** (porta 6543) e troque `[YOUR-PASSWORD]` pela senha do banco. Se não lembrar, redefina em Database, Settings. Codifique caracteres especiais da senha (`@` vira `%40`).
+3. Cole em `DATABASE_URL`, no `.env.local` e na Vercel.
+
+Com `DATABASE_URL` preenchida, `npm run dev` usa o banco de verdade.
+
+## WhatsApp pela Uazapi
+
+Quem manda a primeira mensagem ganha uma conta, criada pelo número. "abrir o app" devolve um link de acesso de 10 minutos. Quem já tem conta com e-mail vincula o número em Perfil, e os dados da conta automática vão junto.
+
+1. Use um **número só para o Profit**. Toda pessoa que escrever para ele recebe resposta e ganha uma conta.
+2. Na Uazapi, crie a instância e conecte o número pelo QR code.
+3. Preencha `UAZAPI_URL`, `UAZAPI_TOKEN` (o da instância, não o `admintoken`) e `WHATSAPP_PUBLIC_NUMBER`.
+4. Publique o app e rode `npm run uazapi -- https://seu-dominio`. O webhook fica em `/api/uazapi`.
+
+A Uazapi não é a API oficial do WhatsApp, e o número pode ser bloqueado. Arquivos recebidos ficam 2 dias em um endereço público nos servidores dela. A alternativa oficial está abaixo.
+
+## Publicar na Vercel
+
+1. Em vercel.com, importe o repositório `profit` do GitHub.
+2. Em Environment Variables, cadastre os nomes de `.env.example` que você usa.
+3. Publique e ligue o webhook com o endereço final.
+
+## WhatsApp pela API oficial da Meta (alternativa)
+
+Usa a WhatsApp Cloud API oficial da Meta. Você precisa de uma conta Meta Business, um número e o app publicado em HTTPS.
+
+1. Em developers.facebook.com, crie um app do tipo Business e adicione o produto WhatsApp.
+2. Publique o Profit como um projeto Next.js, com um Postgres em `DATABASE_URL`. O usuário do banco precisa poder criar papéis (`CREATEROLE`); o esquema nasce no primeiro acesso.
+3. Preencha as variáveis de `.env.example`:
+   - `WHATSAPP_PHONE_NUMBER_ID` e `WHATSAPP_ACCESS_TOKEN`: painel do WhatsApp no app da Meta. Use um token permanente de usuário do sistema.
+   - `WHATSAPP_APP_SECRET`: configurações básicas do app.
+   - `WHATSAPP_VERIFY_TOKEN`: uma senha longa que você inventa.
+   - `WHATSAPP_PUBLIC_NUMBER`: o número que as pessoas chamam.
+4. Na Meta, aponte o webhook para `https://SEU-DOMINIO/api/whatsapp`, informe o mesmo `WHATSAPP_VERIFY_TOKEN` e assine o campo `messages`.
+5. No Profit, abra Perfil e toque em Conectar WhatsApp.
+
+## O que dá para pedir
+
+- **Registrar:** "paguei 85 no Pix para a padaria", ou Menu, Registrar.
+- **Consultar:** resumo, a pagar, a receber (com baixa por botão), últimos lançamentos.
+- **Perguntar:** "quanto gastei com mercado em novembro?", "posso gastar 200?", "quem me deve?".
+- **Documentos:** extrato em PDF, imagem ou planilha; resumo em PDF ou imagem; listas a pagar e a receber; registro de cada lançamento; comprovantes que você enviou.
+
+## Como funciona
+
+- `lib/assistant.ts` conduz a conversa; `lib/menu.ts` tem os menus; `lib/questions.ts`, as perguntas; `lib/parser.ts`, a leitura das frases.
+- `lib/documents.ts` gera os arquivos. `lib/whatsapp.ts` recebe e envia pela Meta.
+- `lib/finance.ts` calcula saldos e alertas. `lib/db.ts` isola cada usuário com políticas de linha do Postgres.
+
+Nenhuma IA externa é usada: frases e perguntas são entendidas por regras.
+
+## Limites atuais
+
+- Áudio no WhatsApp é guardado, mas não transcrito. No app, o ditado usa o reconhecimento de voz do navegador, que pode enviar a voz ao fabricante dele.
+- O assistente só responde quando a pessoa escreve. Lembretes automáticos no WhatsApp exigem modelos aprovados pela Meta.
+- Os documentos são registros pessoais, não documentos bancários.
+- Compra no crédito sai do saldo na data da compra. Não há parcelamento, conta recorrente, pagamento parcial nem recuperação de senha.
+- A tela relê os dados a cada 8 segundos para mostrar o que chegou pelo WhatsApp.

@@ -1,0 +1,275 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+process.env.PROFIT_DATA_DIR = 'memory://';
+delete process.env.DATABASE_URL;
+
+const { parseLocal, parseMovement } = await import('../lib/parser.ts');
+const { buildDocument } = await import('../lib/documents.ts');
+const { receive } = await import('../lib/whatsapp.ts');
+const { system, withUser } = await import('../lib/db.ts');
+const { handleMessage } = await import('../lib/assistant.ts');
+const { listTransactions, summarize } = await import('../lib/finance.ts');
+const { parseBRL, addDays, todayISO } = await import('../lib/format.ts');
+
+const T = '2026-12-02'; // quarta-feira
+const pick = (s: string) => {
+  const m = parseMovement(s, T);
+  return [m.direction, m.settled, m.amountCents, m.counterparty, m.paymentMethod, m.factDate ?? m.dueDate];
+};
+
+test('frases da especificação', () => {
+  assert.deepEqual(pick('Ah, paguei 120 agora para o João'), ['out', true, 12000, 'João', null, T]);
+  assert.deepEqual(pick('Paguei 85 no Pix para a padaria'), ['out', true, 8500, 'Padaria', 'Pix', null]);
+  assert.deepEqual(pick('Recebi 1.800 hoje'), ['in', true, 180000, null, null, T]);
+  assert.deepEqual(pick('Tenho 600 para receber semana que vem'), ['in', false, 60000, null, null, '2026-12-09']);
+  assert.deepEqual(pick('Tenho uma conta de 350 para pagar dia 20'), ['out', false, 35000, null, null, '2026-12-20']);
+});
+
+test('variações do dia a dia', () => {
+  assert.deepEqual(pick('Maria me deve 200'), ['in', false, 20000, 'Maria', null, null]);
+  assert.deepEqual(pick('gastei R$ 1.234,56 no mercado no cartão de crédito'), ['out', true, 123456, 'Mercado', 'Cartão de Crédito', null]);
+  assert.deepEqual(pick('recebi 2 mil do cliente Silva ontem'), ['in', true, 200000, 'Cliente Silva', null, '2026-12-01']);
+  assert.deepEqual(pick('Tenho 600 para receber da Ana semana que vem'), ['in', false, 60000, 'Ana', null, '2026-12-09']);
+  assert.equal(parseMovement('tenho 100 pra pagar dia 1', T).dueDate, '2027-01-01');
+  assert.equal(parseMovement('paguei 100 dia 20', T).factDate, '2026-11-20');
+  assert.equal(parseLocal('paguei 50 no mercado e recebi 300 da Ana', T).movements.length, 2);
+  assert.equal(parseLocal('o que tenho a pagar?', T).intent, 'listar_a_pagar');
+  assert.equal(parseLocal('bom dia', T).intent, 'menu');
+  assert.equal(parseBRL('1800.50'), 180050);
+});
+
+const newUser = async (email: string) =>
+  (await system((q) => q(`insert into users (name,email,password_hash) values ('T',$1,'x') returning id`, [email])))[0].id as string;
+const say = async (u: string, text: string, externalId?: string) =>
+  (await handleMessage(u, { text, source: 'texto', externalId }))?.text ?? null;
+const tap = (u: string, option: string) => handleMessage(u, { text: 'x', option, source: 'texto' });
+const all = (u: string) => withUser(u, (q) => listTransactions(q, u));
+
+test('a pagar vira pago sem duplicar, e dá para desfazer', async () => {
+  const u = await newUser('a@t');
+  await say(u, 'recebi 1000');
+  await say(u, 'tenho 350 para pagar para a Enel dia 20');
+  assert.equal(summarize(await all(u), 0).projected, 65000);
+  assert.match((await say(u, 'paguei 350 para a Enel'))!, /Baixa feita/);
+  let s = summarize(await all(u), 0);
+  assert.deepEqual([(await all(u)).length, s.balance, s.payable], [2, 65000, 0]);
+  await say(u, 'desfazer');
+  s = summarize(await all(u), 0);
+  assert.deepEqual([s.balance, s.payable], [100000, 35000]);
+});
+
+test('pergunta o que falta e completa com a resposta', async () => {
+  const u = await newUser('b@t');
+  assert.match((await say(u, 'conta de luz 200'))!, /já foi pago/);
+  assert.equal((await all(u)).length, 0);
+  await say(u, 'já paguei');
+  const [t] = await all(u);
+  assert.deepEqual([t.kind, t.amountCents, t.category], ['saida', 20000, 'Contas da casa']);
+  assert.match((await say(u, 'paguei o João'))!, /valor/);
+  await say(u, '120');
+  assert.equal((await all(u)).length, 2);
+});
+
+test('valor igual sem nome pede confirmação', async () => {
+  const u = await newUser('c@t');
+  await say(u, 'tenho uma conta de 350 para pagar dia 20');
+  assert.match((await say(u, 'paguei 350 no mercado'))!, /mesma coisa/);
+  await say(u, 'não');
+  assert.deepEqual((await all(u)).map((t) => t.kind).sort(), ['a_pagar', 'saida']);
+  assert.match((await say(u, 'paguei 350'))!, /mesma coisa/);
+  await say(u, 'sim');
+  assert.deepEqual((await all(u)).map((t) => t.kind), ['saida', 'saida']);
+});
+
+test('comprovante sem leitura fica ligado ao texto seguinte', async () => {
+  const u = await newUser('g@t');
+  await handleMessage(u, { text: '', source: 'texto', file: { mime: 'image/png', name: 'c.png', data: Buffer.from('x') } });
+  await say(u, 'paguei 85 no Pix para a padaria');
+  const list = await all(u);
+  assert.equal(list.length, 1);
+  assert.ok(list[0].attachmentId);
+  assert.match((await say(u, 'recebi 10'))!, /Registrado/);
+});
+
+test('mensagem repetida do WhatsApp não duplica', async () => {
+  const u = await newUser('d@t');
+  await say(u, 'recebi 10', 'wamid.1');
+  assert.equal(await say(u, 'recebi 10', 'wamid.1'), null);
+  assert.equal((await all(u)).length, 1);
+});
+
+test('o banco isola usuários mesmo sem filtro na consulta', async () => {
+  const a = await newUser('e@t'), b = await newUser('f@t');
+  await say(a, 'recebi 999');
+  for (const table of ['transactions', 'events', 'messages'])
+    assert.equal((await withUser(b, (q) => q(`select * from ${table}`))).length, 0);
+  await assert.rejects(withUser(b, (q) => q(`insert into messages (user_id,role,source,text) values ($1,'user','texto','x')`, [a])));
+  await assert.rejects(withUser(b, (q) => q('select * from users')));
+});
+
+test('previsão e alertas', () => {
+  const today = todayISO();
+  const base = { id: '1', status: '', counterparty: null, category: 'Outros', paymentMethod: null, attachmentId: null, factDate: today };
+  const s = summarize([{ ...base, kind: 'a_pagar', amountCents: 5000, dueDate: addDays(today, 3) }], 1000, today);
+  assert.equal(s.forecast[2].balance, 1000);
+  assert.equal(s.forecast[3].balance, -4000);
+  assert.ok(s.signals.some((x) => x.text.includes('fica negativo')));
+});
+
+test('menu, registro guiado e baixa por botão', async () => {
+  const u = await newUser('m@t');
+  assert.equal((await handleMessage(u, { text: 'oi', source: 'texto' }))!.options!.length, 4);
+  await tap(u, 'm:registrar');
+  await tap(u, 'r:out:0');
+  assert.match((await say(u, '350 da Enel dia 20'))!, /Registrado: A Pagar/);
+  const [t] = await all(u);
+  assert.deepEqual([t.kind, t.counterparty, t.dueDate?.slice(8)], ['a_pagar', 'Enel', '20']);
+  const lista = (await tap(u, 'cmd:pagar'))!;
+  assert.equal(lista.options![0].id, `pay:${t.id}`);
+  await tap(u, `pay:${t.id}`);
+  assert.equal((await all(u))[0].kind, 'saida');
+  const other = await newUser('n@t');
+  assert.match((await tap(other, `pay:${t.id}`))!.text, /já foi resolvida/);
+});
+
+test('responde perguntas pelos registros', async () => {
+  const u = await newUser('p@t');
+  await say(u, 'recebi 1000');
+  await say(u, 'paguei 85 no Pix para a padaria');
+  await say(u, 'paguei 40 no uber');
+  assert.match((await say(u, 'quanto gastei este mês?'))!, /125,00/);
+  assert.match((await say(u, 'quanto gastei com padaria?'))!, /85,00.*Padaria/);
+  assert.match((await say(u, 'onde gastei mais?'))!, /Alimentação.*68%/);
+  assert.match((await say(u, 'posso gastar 200?'))!, /675,00/);
+  assert.match((await say(u, 'qual a cor do céu?'))!, /ainda não sei/);
+  assert.equal((await all(u)).length, 3);
+});
+
+test('gera documentos com o conteúdo certo', async () => {
+  const u = await newUser('q@t');
+  await say(u, 'recebi 1000 da Ana 😀');
+  const month = todayISO().slice(0, 7);
+  const r = (await handleMessage(u, { text: 'quero um extrato em PDF', source: 'texto' }))!;
+  assert.deepEqual(r.doc, { kind: 'extrato', format: 'pdf', ref: month });
+  assert.equal((await handleMessage(u, { text: 'quero um extrato', source: 'texto' }))!.options!.length, 3);
+  const make = async (kind: any, format: any, ref = '') => (await buildDocument(u, { kind, format, ref }))!.data;
+  assert.equal((await make('extrato', 'pdf', month)).subarray(0, 5).toString(), '%PDF-');
+  assert.equal((await make('extrato', 'png', month)).subarray(1, 4).toString(), 'PNG');
+  const { unzipSync, strFromU8 } = await import('fflate');
+  assert.match(strFromU8(unzipSync(new Uint8Array(await make('extrato', 'xlsx', month)))['xl/worksheets/sheet1.xml']), /<v>1000<\/v>/);
+  for (const k of ['resumo', 'pagar', 'receber']) assert.ok((await make(k, 'pdf')).length > 500);
+  const [t] = await all(u);
+  assert.ok((await make('lancamento', 'pdf', t.id)).length > 500);
+  assert.equal(await buildDocument(await newUser('r@t'), { kind: 'lancamento', format: 'pdf', ref: t.id }), null);
+});
+
+test('WhatsApp: vincula, mostra menu, entrega PDF e respeita limites da Meta', async () => {
+  const u = await newUser('w@t');
+  await system((q) => q(`update users set link_code='12345678', link_code_expires=now()+interval '5 minutes' where id=$1`, [u]));
+  const real = globalThis.fetch;
+  const sent: any[] = [];
+  let uploaded: any = null;
+  globalThis.fetch = (async (url: any, init: any) => {
+    if (String(url).endsWith('/media')) { uploaded = init.body.get('file'); return Response.json({ id: 'MID' }); }
+    if (!String(url).startsWith('https://graph.facebook.com')) return real(url, init);
+    sent.push(JSON.parse(init.body));
+    return Response.json({});
+  }) as typeof fetch;
+  let n = 0;
+  const text = (body: string) => receive({ id: `w${n++}`, from: '5511', type: 'text', text: { body } });
+  const pick = (id: string) => receive({ id: `w${n++}`, from: '5511', type: 'interactive', interactive: { list_reply: { id, title: 't' } } });
+  try {
+    await text('recebi 5');
+    assert.match(sent.at(-1).text.body, /não está vinculado/);
+    await text('vincular 12345678');
+    await text('oi');
+    assert.equal(sent.at(-1).interactive.type, 'list');
+    for (let i = 0; i < 9; i++) await text(`tenho ${100 + i} para pagar para Fornecedor Muito Comprido ${'abc'[i % 3]} dia 20`);
+    for (const id of ['m:registrar', 'm:consultar', 'm:documentos', 'm:perguntas', `f:${todayISO().slice(0, 7)}`, 'cmd:pagar', 'cmd:ultimos', 'cmd:resumo']) await pick(id);
+    await text('quero um extrato em PDF');
+    assert.equal(uploaded.type, 'application/pdf');
+    assert.ok(sent.some((m) => m.type === 'document' && m.document.id === 'MID' && m.document.filename.endsWith('.pdf')));
+    await text('resumo em imagem');
+    assert.ok(sent.some((m) => m.type === 'image'));
+    for (const { interactive: i } of sent.filter((m) => m.interactive)) {
+      assert.ok(i.body.text.length <= 1024);
+      const rows = i.type === 'list' ? i.action.sections[0].rows : i.action.buttons.map((b: any) => b.reply);
+      assert.ok(rows.length <= (i.type === 'list' ? 10 : 3));
+      assert.equal(new Set(rows.map((r: any) => r.id)).size, rows.length);
+      for (const r of rows) assert.ok(r.title.length <= (i.type === 'list' ? 24 : 20) && r.id.length <= 200 && (r.description ?? '').length <= 72, r.title);
+    }
+  } finally { globalThis.fetch = real; }
+});
+
+test('Uazapi: cria conta, conversa, entrega PDF, dá acesso e junta com a conta vinculada', async () => {
+  const { receiveUazapi, toInbound } = await import('../lib/uazapi.ts');
+  const { useLoginLink } = await import('../lib/links.ts');
+  Object.assign(process.env, { UAZAPI_URL: 'https://teste.uazapi.com/', UAZAPI_TOKEN: 'tk', APP_URL: 'https://app.test' });
+  const real = globalThis.fetch;
+  const sent: { path: string; body: any }[] = [];
+  let menuOk = true;
+  globalThis.fetch = (async (url: any, init: any) => {
+    const s = String(url);
+    if (s === 'https://arquivos.test/a.jpg') return new Response('foto');
+    if (!s.startsWith('https://teste.uazapi.com/')) return real(url, init);
+    assert.equal(init.headers.token, 'tk');
+    const path = s.slice('https://teste.uazapi.com'.length);
+    if (path === '/message/download') return Response.json({ fileURL: 'https://arquivos.test/a.jpg', mimetype: 'image/jpeg' });
+    sent.push({ path, body: JSON.parse(init.body) });
+    return new Response('{}', { status: path === '/send/menu' && !menuOk ? 500 : 200 });
+  }) as typeof fetch;
+  const jid = '5521988887777@s.whatsapp.net';
+  let n = 0;
+  const msg = (text: string, over = {}) => ({ messageid: `u${n++}`, chatid: jid, sender: jid, senderName: 'Bia Lima', fromMe: false, isGroup: false, messageType: 'Conversation', text, ...over });
+  const say = (text: string, over = {}) => receiveUazapi(msg(text, over));
+  const owner = async () => (await system((q) => q(`select id, name, email from users where whatsapp_phone='5521988887777'`)))[0];
+  try {
+    for (const over of [{ fromMe: true }, { isGroup: true }, { chatid: '1@g.us' }, { chatid: 'status@broadcast' }, { wasSentByApi: true }])
+      assert.equal(toInbound(msg('oi', over)), null);
+    assert.equal(toInbound(msg('oi', { chatid: '99@lid', sender: '99@lid', sender_pn: jid }))!.from, '5521988887777');
+
+    await say('paguei 85 no Pix para a padaria');
+    const auto = await owner();
+    assert.deepEqual([auto.name, auto.email], ['Bia Lima', null]);
+    assert.match(sent[0].body.text, /criei uma conta/);
+    assert.equal((await all(auto.id)).length, 1);
+
+    await say('oi');
+    assert.equal(sent.at(-1)!.body.type, 'list');
+    assert.ok(sent.at(-1)!.body.choices.some((c: string) => c.startsWith('Abrir no navegador|web|')));
+    await say('Registrar', { buttonOrListid: 'm:registrar' });
+    await say('Paguei');
+    assert.match(sent.at(-1)!.body.text, /Quanto foi/);
+    await say('cancelar');
+    await say('quero um extrato em PDF');
+    const pdf = sent.find((x) => x.path === '/send/media')!.body;
+    assert.equal(pdf.type, 'document');
+    assert.equal(Buffer.from(pdf.file, 'base64').subarray(0, 5).toString(), '%PDF-');
+    await say('paguei 30 no mercado', { messageType: 'ImageMessage', id: 'x' });
+    assert.ok((await all(auto.id)).some((t) => t.attachmentId));
+    menuOk = false;
+    await say('oi');
+    assert.match(sent.at(-1)!.body.text, /Responda com uma opção/);
+    menuOk = true;
+
+    await say('abrir o app');
+    const token = sent.at(-1)!.body.text.match(/entrar\?t=(\S+)/)![1];
+    assert.equal(await useLoginLink(token), auto.id);
+    assert.equal(await useLoginLink(token), null);
+
+    const main = await newUser('bia@t');
+    await system((q) => q(`update users set link_code='87654321', link_code_expires=now()+interval '5 minutes' where id=$1`, [main]));
+    await say('vincular 87654321');
+    assert.equal((await owner()).id, main);
+    assert.equal((await all(main)).length, 2);
+    assert.equal((await system((q) => q('select 1 from users where id=$1', [auto.id]))).length, 0);
+  } finally { globalThis.fetch = real; }
+});
+
+test('conexão com o Supabase confere o certificado', async () => {
+  const { pgConfig } = await import('../lib/db.ts');
+  const c = pgConfig('postgresql://postgres.abc:s%40enha@aws-0-sa-east-1.pooler.supabase.com:6543/postgres?sslmode=require') as any;
+  assert.ok(c.ssl.rejectUnauthorized && c.ssl.ca.includes('BEGIN CERTIFICATE') && !c.connectionString.includes('sslmode'));
+  assert.equal((pgConfig('postgresql://localhost/x') as any).ssl, undefined);
+});
