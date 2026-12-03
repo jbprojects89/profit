@@ -12,6 +12,7 @@ export async function POST(req: Request) {
   const text = String(form.get('text') ?? '').trim();
   if (text.length > 2000) return fail('A mensagem passou de 2.000 caracteres.');
   const option = String(form.get('option') ?? '').slice(0, 200) || undefined;
+  const heard = String(form.get('heard') ?? '').trim().slice(0, 2000) || undefined;
   const upload = form.get('file');
   let file = null;
   if (upload instanceof File && upload.size > 0) {
@@ -21,6 +22,6 @@ export async function POST(req: Request) {
     file = { mime, name: upload.name.slice(0, 120), data: Buffer.from(await upload.arrayBuffer()) };
   }
   if (!text && !file) return fail('Escreva ou grave um lançamento.');
-  const reply = await handleMessage(userId, { text, file, option, source: file?.mime.startsWith('audio/') ? 'audio' : 'texto' });
+  const reply = await handleMessage(userId, { text, file, option, heard, source: file?.mime.startsWith('audio/') ? 'audio' : 'texto' });
   return Response.json(reply);
 }

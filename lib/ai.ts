@@ -105,7 +105,7 @@ export function toDrafts(raw: any, today: string): Draft[] {
   });
 }
 
-export type Reading = { text: string; movements: Draft[]; problem?: string };
+export type Reading = { text: string; movements: Draft[]; problem?: string; failed?: boolean };
 
 export async function readFile(file: { mime: string; name: string; data: Buffer }, caption: string, name: string, today: string): Promise<Reading> {
   const audio = file.mime.startsWith('audio/');
@@ -127,7 +127,7 @@ export async function readFile(file: { mime: string; name: string; data: Buffer 
     return { text: '', movements, problem: movements.length ? undefined : 'Guardei o arquivo, mas não encontrei um valor nele. Escreva o valor e se foi pago ou recebido, e eu junto os dois.' };
   } catch (e) {
     console.error('Leitura por IA falhou:', e instanceof Error ? e.message : e);
-    return { text, movements: [], problem: text ? undefined
+    return { text, movements: [], failed: !text, problem: text ? undefined
       : `Guardei o ${audio ? 'áudio' : 'arquivo'}, mas não consegui ler agora. Escreva o valor e se foi pago ou recebido, e eu junto os dois.` };
   }
 }

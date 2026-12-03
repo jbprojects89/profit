@@ -15,7 +15,11 @@ const START: Option[] = [
   { id: 'm:documentos', title: 'Documentos' }, { id: 'm:perguntas', title: 'Perguntas' },
 ];
 
-/** Ditado do próprio navegador, só quando o servidor não lê áudio: em muitos celulares ele disputa o microfone com a gravação. */
+/** A IA já ouviu um áudio neste aparelho? Então o ditado fica desligado, pois em muitos celulares ele disputa o microfone. */
+const aiHears = () => { try { return localStorage.getItem('profit-ia-ouve') === 'sim'; } catch { return false; } };
+const rememberAi = (ok: boolean) => { try { localStorage.setItem('profit-ia-ouve', ok ? 'sim' : 'nao'); } catch { /* vale na próxima */ } };
+
+/** Ditado do próprio navegador: reserva para quando a IA não ouve. */
 function listen(onText: (t: string) => void) {
   const W = window as any;
   const Rec = W.SpeechRecognition ?? W.webkitSpeechRecognition;
@@ -42,14 +46,18 @@ export default function Chat({ state, run, visible }: { state: AppState; run: Ru
   // No celular a conversa fica escondida até a aba abrir; aí ela começa no fim.
   useEffect(() => { if (visible) log.current?.scrollTo({ top: log.current.scrollHeight }); }, [visible]);
 
-  async function send(message: string, attachment: File | null, option?: string) {
+  async function send(message: string, attachment: File | null, option?: string, heard?: string) {
     if (busy !== null || (!message.trim() && !attachment)) return;
     setBusy(message || (attachment!.type.startsWith('audio/') ? 'Áudio enviado, ouvindo…' : 'Arquivo enviado, lendo…'));
     const form = new FormData();
     form.set('text', message);
     if (option) form.set('option', option);
+    if (heard) form.set('heard', heard);
     if (attachment) form.set('file', await shrink(attachment));
-    if (await run(() => api('/api/chat', { method: 'POST', body: form })) && !option) { setText(''); setFile(null); }
+    if (await run(async () => {
+      const reply = await api('/api/chat', { method: 'POST', body: form });
+      if (typeof reply?.heardByAi === 'boolean') rememberAi(reply.heardByAi);
+    }) && !option) { setText(''); setFile(null); }
     setBusy(null);
   }
 
@@ -64,11 +72,11 @@ export default function Chat({ state, run, visible }: { state: AppState; run: Ru
           dictation?.stop();
           setRec(null);
           // O ditado entrega o trecho final pouco depois de parar.
-          setTimeout(() => send(heard, f), dictation ? 1200 : 0);
+          setTimeout(() => send('', f, undefined, heard), dictation ? 1200 : 0);
         },
         (m) => { dictation?.stop(); setRec(null); setMicError(m); },
       );
-      dictation = state.ai ? null : listen((t) => { heard = t; });
+      dictation = state.ai && aiHears() ? null : listen((t) => { heard = t; });
       setRec({ stop: r.stop, cancel() { dictation?.stop(); r.cancel(); setRec(null); } });
     } catch (e) {
       setMicError((e as Error).name === 'NotFoundError' ? 'Nenhum microfone foi encontrado neste aparelho.'
@@ -103,7 +111,7 @@ export default function Chat({ state, run, visible }: { state: AppState; run: Ru
       </div>
       {micError && <p className="error" role="alert">{micError}</p>}
       {file && <p className="picked">{file.name} <button className="link" onClick={() => setFile(null)}>Remover</button></p>}
-      {state.ai && (rec || file) && <p className="note">{rec || file?.type.startsWith('audio/') ? 'O áudio' : 'O arquivo'} será lido por IA externa, pela Vercel, com pedido para não treinar com ele. Nada é registrado sem você confirmar.</p>}
+      {state.ai && (rec || file) && <p className="note">{rec || file?.type.startsWith('audio/') ? 'O áudio' : 'O arquivo'} será lido por IA externa, pela Vercel, com pedido para não treinar com ele.{rec && !aiHears() && ' O ditado do navegador também ouve, como reserva, e pode enviar a voz ao fabricante dele.'} Nada é registrado sem você confirmar.</p>}
       <form className="composer" onSubmit={(e) => { e.preventDefault(); send(text, file); }}>
         {rec
           ? <button type="button" className="round" aria-label="Descartar gravação" onClick={rec.cancel}><Icon name="fechar" /></button>

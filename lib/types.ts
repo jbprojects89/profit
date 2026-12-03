@@ -54,7 +54,10 @@ export type DocSpec = {
   ref: string;
 };
 export type Option = { id: string; title: string; hint?: string };
-export type Reply = { text: string; options?: Option[]; doc?: DocSpec; fileId?: string };
+export type Reply = { text: string; options?: Option[]; doc?: DocSpec; fileId?: string;
+  /** A IA conseguiu ouvir o áudio? O app usa para ligar ou desligar o ditado de reserva. */
+  heardByAi?: boolean;
+};
 
 export type Interpretation = { intent: Intent; movements: Draft[] };
 

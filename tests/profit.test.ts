@@ -435,6 +435,24 @@ test('IA: áudio e comprovante são lidos, conferidos e só gravados com confirm
     assert.equal((await all(u)).length, before + 1);
     assert.match((await say(u, 'planejar a semana'))!, /Plano até/);
 
+    // Ditado do navegador: reserva quando a IA não ouve, ignorado quando ela ouve, e também pede confirmação.
+    const voice = (dictated: string) => handleMessage(u, { text: '', heard: dictated, source: 'audio', file: { mime: 'audio/wav', name: 'x', data: Buffer.from('x') } });
+    const total = (await all(u)).length;
+    down = /./;
+    r = (await voice('paguei 15 no lanche e recebi 20 da Ana'))!;
+    assert.equal(r.heardByAi, false);
+    assert.match(r.text, /Entendi no áudio[\s\S]*15,00[\s\S]*20,00, Ana/);
+    assert.equal((await all(u)).length, total);
+    await tap(u, 'v:ok');
+    assert.equal((await all(u)).length, total + 2);
+    assert.match((await voice(''))!.text, /não consegui ler agora/);
+    await say(u, 'cancelar');
+    down = null; heard = 'paguei 33 no bar'; found = [item({ amount: 33, counterparty: 'Bar' })];
+    r = (await voice('paguei 99 no mar'))!;
+    assert.equal(r.heardByAi, true);
+    assert.match(r.text, /33,00/);
+    assert.ok(!/99/.test(r.text));
+    await tap(u, 'v:no');
     assert.deepEqual(toDrafts({ movements: [{ amount: -1 }, { amount: 'x' }, { amount: 10, category: 'Inventada', method: 'Cheque', date: '2026-99-01', direction: 'up' }] }, today).map((d) => [d.amountCents, d.category, d.paymentMethod, d.factDate, d.direction]), [[1000, null, null, null, null]]);
   } finally { globalThis.fetch = real; delete process.env.AI_GATEWAY_API_KEY; }
 });

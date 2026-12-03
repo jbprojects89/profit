@@ -15,6 +15,8 @@ export type Incoming = {
   /** Botão ou linha de menu escolhida; `text` traz o título dela. */
   option?: string;
   file?: { mime: string; name: string; data: Buffer } | null;
+  /** O que o ditado do navegador entendeu; só vale se a IA não ouvir. */
+  heard?: string;
   externalId?: string;
 };
 
@@ -91,8 +93,8 @@ export async function handleMessage(userId: string, input: Incoming): Promise<Re
     reading = await allowAttempt(`ia:${userId}`, 30)
       ? await readFile(input.file, input.text, u.name, todayISO())
       : { text: '', movements: [], problem: 'Guardei o arquivo. Foram muitos em pouco tempo; aguarde 15 minutos para eu ler os próximos, ou escreva o valor.' };
-    if (isAudio) input = { ...input, text: [input.text, reading.text].filter(Boolean).join('\n').slice(0, 2000) };
   }
+  if (isAudio) input = { ...input, text: [input.text, reading?.text || input.heard].filter(Boolean).join('\n').slice(0, 2000) };
 
   return withUser(userId, async (q) => {
     await q('select pg_advisory_xact_lock(hashtext($1))', [userId]);
@@ -129,7 +131,7 @@ export async function handleMessage(userId: string, input: Incoming): Promise<Re
     }
     await q(`insert into messages (user_id, role, source, text, attachment_id, payload) values ($1,'assistant',$2,$3,$4,$5::jsonb)`,
       [userId, input.source, reply.text, reply.fileId ?? null, JSON.stringify({ options: reply.options ?? [], doc: reply.doc ?? null })]);
-    return reply;
+    return isAudio && reading ? { ...reply, heardByAi: !reading.failed } : reply;
   });
 }
 
@@ -326,7 +328,9 @@ async function onText(c: Ctx, text: string): Promise<Reply> {
   }
   const fresh = movements.map((m): Draft => ({ ...m, originalText: text, source: c.origin.source, attachmentId: c.attachmentId }));
   const first = fresh[0];
-  if (c.audio && !head) return propose(c, fresh.map((d) => ({ ...d, review: 'audio' as const })), []);
+  // Um anexo solto à espera de explicação também conta como começo: o primeiro item fica com ele.
+  if (c.audio && (!head || (template && head.direction === null)))
+    return propose(c, fresh.map((d, i) => ({ ...d, attachmentId: (i === 0 && head?.attachmentId) || d.attachmentId, review: 'audio' as const })), rest);
   if (template) return register(c, [{ ...first, attachmentId: first.attachmentId ?? head.attachmentId }, ...fresh.slice(1), ...rest]);
   const standsAlone = first.amountCents !== null && kindOf(first) !== null && Boolean(first.counterparty || head?.amountCents);
   return register(c, head && !head.candidateId && !head.review && fresh.length === 1 && !standsAlone
