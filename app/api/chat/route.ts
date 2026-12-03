@@ -1,3 +1,4 @@
+import { aiWorks } from '../../../lib/ai.ts';
 import { handleMessage } from '../../../lib/assistant.ts';
 import { currentUser, fail } from '../../../lib/auth.ts';
 import { acceptedMime, MAX_FILE } from '../../../lib/files.ts';
@@ -22,6 +23,9 @@ export async function POST(req: Request) {
     file = { mime, name: upload.name.slice(0, 120), data: Buffer.from(await upload.arrayBuffer()) };
   }
   if (!text && !file) return fail('Escreva ou grave um lançamento.');
-  const reply = await handleMessage(userId, { text, file, option, heard, source: file?.mime.startsWith('audio/') ? 'audio' : 'texto' });
-  return Response.json(reply);
+  // Ditado do navegador, sem gravação: confere em paralelo se a IA já pode assumir as próximas.
+  const spoken = !file && text !== '' && form.get('voice') === '1';
+  const check = spoken ? aiWorks() : null;
+  const reply = await handleMessage(userId, { text, file, option, heard, source: spoken || file?.mime.startsWith('audio/') ? 'audio' : 'texto' });
+  return Response.json(check ? { ...reply, heardByAi: await check } : reply);
 }

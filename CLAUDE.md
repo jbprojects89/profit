@@ -30,7 +30,7 @@ Servidores em `.claude/launch.json`: `profit` (3000), `profit-teste` (3100, banc
 - `README.md`: instalação, Supabase, Uazapi, Meta, Vercel, demonstração e limites conhecidos.
 - `.env.example`: todas as variáveis, com explicação.
 - `lib/assistant.ts`: conversa. `lib/parser.ts`, `lib/questions.ts`, `lib/menu.ts`: frases, perguntas e menus.
-- `lib/ai.ts`: leitura de áudio e comprovante. `components/recorder.ts` e `shrink.ts`: gravação e redução de fotos.
+- `lib/ai.ts`: leitura de áudio e comprovante. `lib/spoken.ts`: fala para texto, com valor por extenso. `components/recorder.ts`, `dictation.ts` e `shrink.ts`: gravação, ditado e redução de fotos. Gravar e ditar ao mesmo tempo deixa o ditado mudo; não junte os dois.
 - `lib/channel.ts`: regras do WhatsApp (cadastro automático, vínculo, link de acesso). `lib/uazapi.ts` e `lib/whatsapp.ts` (Meta) só traduzem cada API.
 - `lib/notices.ts`: avisos automáticos. `app/api/avisos` e `vercel.json`: agendamento diário.
 - `lib/finance.ts`: lançamentos, trilha e saldos. `lib/documents.ts`: PDF, imagem e planilha.

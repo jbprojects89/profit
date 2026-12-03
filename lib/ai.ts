@@ -34,6 +34,15 @@ async function call(path: string, body: object, timeout: number, headers: Record
   return res.json();
 }
 
+/** Chamada mínima: diz se o crédito está liberado, para o app trocar o ditado pela IA. */
+export async function aiWorks() {
+  if (!aiReady()) return false;
+  try {
+    await call('/v1/chat/completions', { model: READER, max_tokens: 16, reasoning_effort: 'minimal', messages: [{ role: 'user', content: 'ok' }] }, 5000);
+    return true;
+  } catch { return false; }
+}
+
 async function transcribe(file: { mime: string; data: Buffer }): Promise<string> {
   let last: unknown;
   for (const model of VOICE) {

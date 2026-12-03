@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import type { AppState, ChatMessage, DocSpec, Option } from '../lib/types.ts';
+import { canDictate, startDictation } from './dictation.ts';
 import { startRecording } from './recorder.ts';
 import { shrink } from './shrink.ts';
 import { api, Icon, type Run } from './ui.tsx';
@@ -15,23 +16,9 @@ const START: Option[] = [
   { id: 'm:documentos', title: 'Documentos' }, { id: 'm:perguntas', title: 'Perguntas' },
 ];
 
-/** A IA já ouviu um áudio neste aparelho? Então o ditado fica desligado, pois em muitos celulares ele disputa o microfone. */
+/** A IA está liberada? O servidor responde a cada áudio ou ditado, e o aparelho lembra. */
 const aiHears = () => { try { return localStorage.getItem('profit-ia-ouve') === 'sim'; } catch { return false; } };
 const rememberAi = (ok: boolean) => { try { localStorage.setItem('profit-ia-ouve', ok ? 'sim' : 'nao'); } catch { /* vale na próxima */ } };
-
-/** Ditado do próprio navegador: reserva para quando a IA não ouve. */
-function listen(onText: (t: string) => void) {
-  const W = window as any;
-  const Rec = W.SpeechRecognition ?? W.webkitSpeechRecognition;
-  if (!Rec) return null;
-  const r = new Rec();
-  r.lang = 'pt-BR';
-  r.continuous = true;
-  r.onresult = (e: any) => onText([...e.results].map((x: any) => x[0].transcript).join(' ').trim());
-  r.onerror = () => {};
-  try { r.start(); } catch { return null; }
-  return r as { stop(): void };
-}
 
 export default function Chat({ state, run, visible }: { state: AppState; run: Run; visible: boolean }) {
   const [text, setText] = useState('');
@@ -46,13 +33,13 @@ export default function Chat({ state, run, visible }: { state: AppState; run: Ru
   // No celular a conversa fica escondida até a aba abrir; aí ela começa no fim.
   useEffect(() => { if (visible) log.current?.scrollTo({ top: log.current.scrollHeight }); }, [visible]);
 
-  async function send(message: string, attachment: File | null, option?: string, heard?: string) {
+  async function send(message: string, attachment: File | null, option?: string, voice = false) {
     if (busy !== null || (!message.trim() && !attachment)) return;
     setBusy(message || (attachment!.type.startsWith('audio/') ? 'Áudio enviado, ouvindo…' : 'Arquivo enviado, lendo…'));
     const form = new FormData();
     form.set('text', message);
     if (option) form.set('option', option);
-    if (heard) form.set('heard', heard);
+    if (voice) form.set('voice', '1');
     if (attachment) form.set('file', await shrink(attachment));
     if (await run(async () => {
       const reply = await api('/api/chat', { method: 'POST', body: form });
@@ -64,26 +51,25 @@ export default function Chat({ state, run, visible }: { state: AppState; run: Ru
   async function record() {
     setMicError('');
     if (rec) return rec.stop();
-    let heard = '';
-    let dictation: ReturnType<typeof listen> = null;
     try {
-      const r = await startRecording(
-        (f) => {
-          dictation?.stop();
+      // Sem IA liberada, o ditado entende na hora; gravar junto o deixaria mudo.
+      if (!(state.ai && aiHears()) && canDictate()) {
+        const d = startDictation(setText, (said, problem) => {
           setRec(null);
-          // O ditado entrega o trecho final pouco depois de parar.
-          setTimeout(() => send('', f, undefined, heard), dictation ? 1200 : 0);
-        },
-        (m) => { dictation?.stop(); setRec(null); setMicError(m); },
-      );
-      dictation = state.ai && aiHears() ? null : listen((t) => { heard = t; });
-      setRec({ stop: r.stop, cancel() { dictation?.stop(); r.cancel(); setRec(null); } });
+          if (said) send(said, null, undefined, true);
+          else setMicError(problem!);
+        });
+        setText('');
+        setRec({ stop: d.stop, cancel() { d.cancel(); setText(''); setRec(null); } });
+        return;
+      }
+      const r = await startRecording((f) => { setRec(null); send('', f); }, (m) => { setRec(null); setMicError(m); });
+      setRec({ stop: r.stop, cancel() { r.cancel(); setRec(null); } });
     } catch (e) {
       setMicError((e as Error).name === 'NotFoundError' ? 'Nenhum microfone foi encontrado neste aparelho.'
         : 'Não consegui usar o microfone. Libere o acesso nas permissões do navegador. Se abriu o link dentro de outro aplicativo, abra no Chrome ou no Safari.');
     }
   }
-
   return (
     <section className="chat" aria-label="Assistente">
       <header className="chat-top">
@@ -111,14 +97,16 @@ export default function Chat({ state, run, visible }: { state: AppState; run: Ru
       </div>
       {micError && <p className="error" role="alert">{micError}</p>}
       {file && <p className="picked">{file.name} <button className="link" onClick={() => setFile(null)}>Remover</button></p>}
-      {state.ai && (rec || file) && <p className="note">{rec || file?.type.startsWith('audio/') ? 'O áudio' : 'O arquivo'} será lido por IA externa, pela Vercel, com pedido para não treinar com ele.{rec && !aiHears() && ' O ditado do navegador também ouve, como reserva, e pode enviar a voz ao fabricante dele.'} Nada é registrado sem você confirmar.</p>}
+      {(rec || (state.ai && file)) && <p className="note">{rec && !(state.ai && aiHears()) && canDictate()
+        ? 'Fale e confira o texto abaixo. O ditado é do navegador, que pode enviar a voz ao fabricante dele.'
+        : `${rec || file?.type.startsWith('audio/') ? 'O áudio' : 'O arquivo'} será lido por IA externa, pela Vercel, com pedido para não treinar com ele.`} Nada é registrado sem você confirmar.</p>}
       <form className="composer" onSubmit={(e) => { e.preventDefault(); send(text, file); }}>
         {rec
           ? <button type="button" className="round" aria-label="Descartar gravação" onClick={rec.cancel}><Icon name="fechar" /></button>
           : <button type="button" className="round" aria-label="Enviar foto, PDF ou áudio" onClick={() => picker.current?.click()}><Icon name="clipe" /></button>}
         <input aria-label="Mensagem" placeholder={rec ? 'Gravando. Toque no quadrado para enviar' : 'Paguei 85 no Pix…'} value={text} maxLength={2000}
           disabled={Boolean(rec)} onChange={(e) => setText(e.target.value)} />
-        {text.trim() || file
+        {!rec && (text.trim() || file)
           ? <button className="round gold" aria-label="Enviar" disabled={busy !== null}><Icon name="enviar" /></button>
           : <button type="button" className={`round gold ${rec ? 'recording' : ''}`} aria-label={rec ? 'Parar e enviar' : 'Gravar áudio'} onClick={record} disabled={busy !== null}><Icon name={rec ? 'parar' : 'mic'} /></button>}
         <input ref={picker} type="file" hidden accept={`image/jpeg,image/png,image/webp,application/pdf${state.ai ? ',audio/*' : ''}`}

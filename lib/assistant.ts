@@ -84,7 +84,8 @@ function question(d: Draft): Reply | null {
 /** Processa uma mensagem e devolve a resposta; null se ela já tinha sido processada. */
 export async function handleMessage(userId: string, input: Incoming): Promise<Reply | null> {
   const [u] = await system((q) => q('select name, opening_balance_cents::float8 as opening from users where id=$1', [userId]));
-  const isAudio = Boolean(input.file?.mime.startsWith('audio/'));
+  // Voz gravada, ou só ditada no navegador.
+  const isAudio = input.file ? input.file.mime.startsWith('audio/') : input.source === 'audio';
   // A leitura demora alguns segundos, por isso acontece fora da transação.
   let reading: Reading | null = null;
   if (input.file && aiReady()) {
@@ -354,8 +355,9 @@ async function propose(c: Ctx, items: Draft[], queue: Draft[]): Promise<Reply> {
   });
   return {
     text: [`Entendi ${review[0]?.review === 'audio' ? 'no áudio' : 'no arquivo'}:`, ...lines,
-      review.length > 1 ? 'Posso registrar todos? Depois dá para editar cada um no app.' : 'Está certo? Para corrigir, escreva só o que muda, como "90" ou "para o João".'].join('\n'),
-    options: [{ id: 'v:ok', title: 'Confirmar' }, { id: 'v:no', title: 'Descartar' }],
+      review.length === 1 && review[0].amountCents === null ? 'Faltou o valor. Quanto foi? Escreva só o número, como "45".'
+        : review.length > 1 ? 'Posso registrar todos? Depois dá para editar cada um no app.' : 'Está certo? Para corrigir, escreva só o que muda, como "90" ou "para o João".'].join('\n'),
+    options: [...(review.some((d) => d.amountCents !== null) ? [{ id: 'v:ok', title: 'Confirmar' }] : []), { id: 'v:no', title: 'Descartar' }],
   };
 }
 

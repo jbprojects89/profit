@@ -1,5 +1,6 @@
 // Leitor de frases em português, por regras. Roda no próprio servidor, sem serviço externo.
 import { addDays, normalize, parseBRL } from './format.ts';
+import { spokenToText } from './spoken.ts';
 import type { Draft, Intent, Interpretation } from './types.ts';
 
 const NUM = String.raw`\d+(?:[.,]\d+)*`;
@@ -131,7 +132,9 @@ function counterparty(text: string): string | null {
     const name = clean(m[1]);
     if (name) return name;
   }
-  return null;
+  // "Paguei o João", "paguei a padaria": sem preposição, o nome vem logo depois do artigo.
+  const object = t.match(/(?:^|[\s,|])paguei\s+(?:[oa]s?)\s+(\p{L}[\p{L}'’&-]*(?:\s+(?!(?:para|pra|pro|no|na|com|em|que|e)\s)\p{L}[\p{L}'’&-]*){0,2})/iu);
+  return object ? clean(object[1]) : null;
 }
 
 function clean(raw: string): string | null {
@@ -148,6 +151,7 @@ export const categoryOf = (n: string) => CATEGORY_WORDS.find(([re]) => re.test(n
 
 /** `hint`: o que já foi escolhido no menu, usado quando a frase não diz. */
 export function parseMovement(text: string, today: string, hint?: Pick<Draft, 'direction' | 'settled'>): Draft {
+  text = spokenToText(text);
   const n = normalize(text).replace(/\s+/g, ' ');
   const d = direction(n);
   if (hint && (d.direction === null || d.direction === hint.direction)) {
@@ -187,7 +191,7 @@ export function parseCommand(text: string): Intent | null {
 export function parseLocal(text: string, today: string): Interpretation {
   const command = parseCommand(text);
   if (command) return { intent: command, movements: [] };
-  const parts = text
+  const parts = spokenToText(text)
     .split(/\n+|;\s*|(?:,\s*|\s+e\s+|,\s*e\s+)(?=(?:tamb[eé]m\s+)?(?:paguei|recebi|gastei|comprei|tenho|devo|vendi)\b)/i)
     .map((s) => s.trim()).filter(Boolean);
   const movements = parts

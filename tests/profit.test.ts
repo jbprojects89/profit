@@ -456,3 +456,28 @@ test('IA: áudio e comprovante são lidos, conferidos e só gravados com confirm
     assert.deepEqual(toDrafts({ movements: [{ amount: -1 }, { amount: 'x' }, { amount: 10, category: 'Inventada', method: 'Cheque', date: '2026-99-01', direction: 'up' }] }, today).map((d) => [d.amountCents, d.category, d.paymentMethod, d.factDate, d.direction]), [[1000, null, null, null, null]]);
   } finally { globalThis.fetch = real; delete process.env.AI_GATEWAY_API_KEY; }
 });
+
+test('fala vira lançamento: valor por extenso, "anota aí" e ditado sem gravação', async () => {
+  const { spokenToText } = await import('../lib/spoken.ts');
+  for (const [said, want] of [
+    ['gastei quarenta e cinco reais na padaria', 'gastei 45 reais na padaria'],
+    ['recebi dois mil e trezentos do João', 'recebi 2300 do João'],
+    ['paguei vinte reais e cinquenta centavos', 'paguei 20,50 reais'],
+    ['comprei dois lanches por 30', 'comprei dois lanches por 30'],
+    ['paguei um lanche', 'paguei um lanche'],
+    ['gastei 45 na padaria. Anota aí', 'gastei 45 na padaria.'],
+    ['paguei a Semíramis', 'paguei a Semíramis'],
+  ]) assert.equal(spokenToText(said), want);
+  const u = await newUser('fala@t');
+  const speak = (text: string) => handleMessage(u, { text, source: 'audio' });
+  assert.match((await speak('Gastei R$45 aqui na padaria. Anota aí.'))!.text, /Entendi no áudio:\nPago: R\$\s45,00, Padaria/);
+  assert.equal((await all(u)).length, 0);
+  const r = (await speak('confirmar'))!;
+  assert.match(r.text, /Registrado: Pago[\s\S]*Saldo atual: -R\$\s45,00/);
+  assert.equal(summarize(await all(u), 0).balance, -4500);
+  assert.match((await speak('paguei a padaria'))!.text, /Faltou o valor/);
+  assert.match((await speak('trinta'))!.text, /R\$\s30,00, Padaria/);
+  await speak('sim');
+  assert.equal(summarize(await all(u), 0).balance, -7500);
+  assert.match((await speak('quanto gastei este mês?'))!.text, /75,00/);
+});

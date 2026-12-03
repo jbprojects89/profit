@@ -108,7 +108,7 @@ Frases digitadas e perguntas são entendidas por regras. IA só lê áudio e com
 
 ## Limites atuais
 
-- A leitura de áudio e comprovante depende do crédito do AI Gateway. Sem ela, o app guarda o arquivo e pede o valor por escrito. Para áudio gravado no app, o ditado do navegador serve de reserva até a IA ouvir com sucesso naquele aparelho; ele falha em alguns celulares e pode enviar a voz ao fabricante dele.
+- A leitura de áudio e comprovante depende do crédito do AI Gateway. Sem ela, o app guarda o arquivo e pede o valor por escrito. Sem a IA liberada, o microfone do app usa só o ditado do navegador, e o áudio não é guardado; a cada ditado o app confere se a IA já pode assumir. O ditado não existe em todos os navegadores e pode enviar a voz ao fabricante dele.
 - Arquivos têm limite de 4 MB e áudios gravados no app, de 90 segundos.
 - Fora os avisos que a pessoa ligou, o assistente só responde quando ela escreve.
 - Os documentos são registros pessoais, não documentos bancários.
