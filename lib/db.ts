@@ -124,6 +124,34 @@ do $$ declare t text; r text; begin
 end $$;
 `;
 
+/** Terceira versão: avisos automáticos. `notices` registra o que já foi enviado. */
+export const NOTICES = `
+create table notice_prefs (
+  user_id uuid primary key references users(id) on delete cascade,
+  due boolean not null default false,
+  week boolean not null default false
+);
+create table notices (
+  user_id uuid not null references users(id) on delete cascade,
+  key text not null,
+  created_at timestamptz not null default now(),
+  primary key (user_id, key)
+);
+alter table notice_prefs enable row level security;
+alter table notices enable row level security;
+create policy own_rows on notice_prefs to profit_app
+  using (user_id = nullif(current_setting('app.user_id', true), '')::uuid)
+  with check (user_id = nullif(current_setting('app.user_id', true), '')::uuid);
+grant select, insert, update, delete on notice_prefs to profit_app;
+do $$ declare r text; begin
+  foreach r in array array['anon','authenticated'] loop
+    if exists (select from pg_roles where rolname = r) then
+      execute format('revoke all on notice_prefs, notices from %I', r);
+    end if;
+  end loop;
+end $$;
+`;
+
 /** O certificado do Supabase não está na lista padrão do Node. O sslmode da URL anularia a opção ssl, por isso sai. */
 export function pgConfig(raw: string) {
   const url = new URL(raw);
@@ -134,7 +162,8 @@ export function pgConfig(raw: string) {
 
 async function open(): Promise<Engine> {
   let engine: Engine;
-  if (process.env.DATABASE_URL) {
+  // PROFIT_DATA_DIR vence: demonstração e testes nunca podem cair no banco de produção do .env.local.
+  if (process.env.DATABASE_URL && !process.env.PROFIT_DATA_DIR) {
     const { default: pg } = await import('pg');
     const pool = new pg.Pool({ ...pgConfig(process.env.DATABASE_URL), max: 5 });
     engine = {
@@ -167,7 +196,7 @@ async function open(): Promise<Engine> {
     };
   }
   // Cada versão é reconhecida pela última tabela que ela cria.
-  for (const [table, sql] of [['drafts', SCHEMA], ['login_links', UPGRADE]]) {
+  for (const [table, sql] of [['drafts', SCHEMA], ['login_links', UPGRADE], ['notices', NOTICES]]) {
     const exists = async () => (await engine.tx((q) => q('select to_regclass($1) is not null as ok', [`public.${table}`])))[0].ok;
     if (await exists()) continue;
     // O bloco roda inteiro ou nada; se outra instância criou antes, o erro é inofensivo.

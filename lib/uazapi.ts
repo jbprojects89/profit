@@ -1,6 +1,7 @@
 // Conversa com a Uazapi (uazapiGO v2). Contrato em https://docs.uazapi.com
 import { receiveFrom, type Channel, type Inbound } from './channel.ts';
 import { acceptedMime, MAX_FILE } from './files.ts';
+import { runNotices } from './notices.ts';
 import { whatsappReady } from './whatsapp.ts';
 
 const base = () => (process.env.UAZAPI_URL ?? '').replace(/\/+$/, '');
@@ -107,4 +108,23 @@ async function post(path: string, body: object, timeout?: number) {
   const res = await uazapi(path, { ...body, track_source: TRACK }, timeout);
   if (!res.ok) console.error(`Uazapi recusou ${path}:`, res.status);
   return res.ok;
+}
+
+/** Envia os avisos do dia. No modo pessoal, só o dono do número conectado pode receber. */
+export async function sendNotices() {
+  if (!uazapiReady()) return { people: 0, sent: 0, failed: 0 };
+  let only: string | null = null;
+  if (!openToAll()) {
+    const res = await uazapi('/instance/status');
+    if (!res.ok) throw new Error(`Uazapi respondeu ${res.status}`);
+    const owner = String((await res.json()).instance?.owner ?? '').replace(/\D/g, '');
+    if (!owner) throw new Error('WhatsApp desconectado na Uazapi');
+    only = owner;
+  }
+  const ch = channel();
+  return runNotices(async (to, r) => {
+    const long = r.text.length > 1024;
+    if (long && !(await ch.text(to, r.text.slice(0, 4096)))) return false;
+    return ch.menu(to, long ? 'O que você quer fazer agora?' : r.text, r.options ?? []);
+  }, only);
 }

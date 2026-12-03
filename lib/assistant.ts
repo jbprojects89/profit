@@ -2,6 +2,7 @@ import { system, withUser, type Query } from './db.ts';
 import { createTransaction, describe, getTransaction, listTransactions, settle, summarize, undoLast } from './finance.ts';
 import { money, normalize, shortDate, todayISO } from './format.ts';
 import { AFTER_SAVE, docOption, documentRequest, MENU, mainMenu, parseDocId, submenu } from './menu.ts';
+import { prefsMenu, readPrefs, savePrefs } from './notices.ts';
 import { parseLocal, parseMovement } from './parser.ts';
 import { answer, isQuestion } from './questions.ts';
 import type { DocSpec, Draft, Intent, Kind, Option, Reply, Source, Transaction } from './types.ts';
@@ -120,6 +121,13 @@ const sendDoc = (doc: DocSpec): Reply => ({ text: 'Aqui está o seu documento.',
 
 async function onOption(c: Ctx, id: string): Promise<Reply> {
   if (id === 'menu') return mainMenu(c.name);
+  if (id === 'm:avisos') return prefsMenu(await readPrefs(c.q, c.userId));
+  const notice = id.match(/^n:(due|week):([01])$/);
+  if (notice) {
+    const prefs = { ...(await readPrefs(c.q, c.userId)), [notice[1]]: notice[2] === '1' };
+    await savePrefs(c.q, c.userId, prefs);
+    return prefsMenu(prefs, 'Pronto. Os avisos chegam pelo WhatsApp vinculado à sua conta, por volta das 8h.');
+  }
   const sub = submenu(id, c.today);
   if (sub) return sub;
   const doc = parseDocId(id);
@@ -231,6 +239,12 @@ const COMMANDS: Partial<Record<Intent, string>> = {
 };
 
 async function onText(c: Ctx, text: string): Promise<Reply> {
+  const n = normalize(text);
+  if (/^(?:(?:parar?|desligar|cancelar|nao quero(?: mais)?)(?: (?:os|de receber))?) avisos$|^parar$/.test(n)) {
+    await savePrefs(c.q, c.userId, { due: false, week: false });
+    return { text: 'Pronto, desliguei todos os avisos.', options: [{ id: 'm:avisos', title: 'Avisos' }, MENU] };
+  }
+  if (/^(?:(?:ligar|ativar|quero(?: receber)?|ver|meus|configurar) )?(?:os )?avisos$/.test(n)) return prefsMenu(await readPrefs(c.q, c.userId));
   const parsed = parseLocal(text, c.today);
   if (parsed.intent === 'menu') return mainMenu(c.name);
   const cmd = COMMANDS[parsed.intent];

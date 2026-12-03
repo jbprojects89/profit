@@ -97,9 +97,15 @@ export type ChatMessage = {
   createdAt: string;
 };
 
+export type NoticePrefs = { due: boolean; week: boolean };
+
 export type AppState = {
   user: { name: string; whatsapp: string | null; openingBalance: number };
   whatsappReady: boolean;
+  /** O número do Profit é pessoal: só o dono dele conversa pelo WhatsApp. */
+  whatsappPersonal: boolean;
+  /** Avisos automáticos; null quando este servidor não os envia. */
+  notices: NoticePrefs | null;
   summary: Summary;
   transactions: Transaction[];
   messages: ChatMessage[];

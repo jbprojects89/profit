@@ -52,6 +52,15 @@ Com `DATABASE_URL` preenchida, `npm run dev` usa o banco de verdade.
 
 A Uazapi não é a API oficial do WhatsApp, e o número pode ser bloqueado. Arquivos recebidos ficam 2 dias em um endereço público nos servidores dela. A alternativa oficial está abaixo.
 
+## Avisos automáticos
+
+Cada pessoa liga os seus em Perfil ou escrevendo "avisos" na conversa. "parar avisos" desliga tudo.
+
+- **Contas a vencer:** na véspera, no dia, no primeiro dia de atraso e depois a cada sete dias.
+- **Resumo da semana:** às segundas.
+
+Saem só pela Uazapi; a API da Meta exigiria modelos aprovados. No modo pessoal, só o dono do número recebe. O agendamento está em `vercel.json`: todo dia às 8h de Brasília, com até 15 minutos de variação no plano gratuito da Vercel. Na Vercel, em Schedules, dá para ver cada execução e rodar na hora com Run Schedule. Uma execução que falha não é repetida.
+
 ## Publicar na Vercel
 
 1. Em vercel.com, importe o repositório `profit` do GitHub.
@@ -90,7 +99,7 @@ Nenhuma IA externa é usada: frases e perguntas são entendidas por regras.
 ## Limites atuais
 
 - Áudio no WhatsApp é guardado, mas não transcrito. No app, o ditado usa o reconhecimento de voz do navegador, que pode enviar a voz ao fabricante dele.
-- O assistente só responde quando a pessoa escreve. Lembretes automáticos no WhatsApp exigem modelos aprovados pela Meta.
+- Fora os avisos que a pessoa ligou, o assistente só responde quando ela escreve.
 - Os documentos são registros pessoais, não documentos bancários.
 - Compra no crédito sai do saldo na data da compra. Não há parcelamento, conta recorrente, pagamento parcial nem recuperação de senha.
 - A tela relê os dados a cada 8 segundos para mostrar o que chegou pelo WhatsApp.

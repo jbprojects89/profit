@@ -3,6 +3,6 @@
   "configurations": [
     { "name": "profit", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 3000 },
     { "name": "profit-teste", "runtimeExecutable": "cmd", "runtimeArgs": ["/c", "set PROFIT_DATA_DIR=memory://&& npx next start -p 3100"], "port": 3100 },
-    { "name": "profit-demo", "runtimeExecutable": "cmd", "runtimeArgs": ["/c", "set DATABASE_URL=&& set PROFIT_DATA_DIR=.data/demo&& npx next start -p 3200"], "port": 3200 }
+    { "name": "profit-demo", "runtimeExecutable": "cmd", "runtimeArgs": ["/c", "set PROFIT_DATA_DIR=.data/demo&& npx next start -p 3200"], "port": 3200 }
   ]
 }

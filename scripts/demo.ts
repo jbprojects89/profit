@@ -18,8 +18,9 @@ const { addDays, todayISO } = await import('../lib/format.ts');
 
 const hash = await hashPassword(PASSWORD);
 const [user] = await system((q) => q(
-  'insert into users (name,email,password_hash,opening_balance_cents) values ($1,$2,$3,$4) returning id',
-  ['Marina Duarte', EMAIL, hash, 180000]));
+  'insert into users (name,email,password_hash,opening_balance_cents,whatsapp_phone) values ($1,$2,$3,$4,$5) returning id',
+  // Número inexistente, só para a tela de avisos aparecer.
+  ['Marina Duarte', EMAIL, hash, 180000, '5500900000000']));
 
 // Dias em relação a hoje: negativo já aconteceu, positivo está previsto. Pessoas e empresas são inventadas.
 const items: [number, Kind, number, string, (typeof CATEGORIES)[number], (typeof METHODS)[number] | null][] = [

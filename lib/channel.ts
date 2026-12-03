@@ -81,6 +81,7 @@ const link = (code: string, phone: string) => system(async (q) => {
   if (old && !old.password_hash) {
     for (const table of ['attachments', 'transactions', 'events', 'messages'])
       await q(`update ${table} set user_id=$2 where user_id=$1`, [old.id, u.id]);
+    await q(`insert into notice_prefs (user_id, due, week) select $2, due, week from notice_prefs where user_id=$1 on conflict (user_id) do nothing`, [old.id, u.id]);
     await q('update users set opening_balance_cents = opening_balance_cents + $2 where id=$1', [u.id, old.opening_balance_cents]);
     await q('delete from users where id=$1', [old.id]);
   } else if (old) {

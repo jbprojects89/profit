@@ -149,6 +149,7 @@ label { display: grid; gap: .3rem; font-size: .9375rem; font-weight: 500; align-
 .axis { display: flex; justify-content: space-between; color: var(--soft); font-size: .875rem; margin-top: -1.6rem; }
 .docs li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; padding: .7rem 0; } .docs span { display: flex; gap: .35rem; }
 
+.notices { display: grid; gap: .8rem; }
 .motion { display: flex; align-items: center; justify-content: space-between; gap: 1rem; } .motion div { display: grid; }
 
 /* Assistente */

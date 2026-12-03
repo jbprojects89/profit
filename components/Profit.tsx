@@ -171,7 +171,7 @@ function Bills({ state, run, onOpen, onNew }: Common) {
 }
 
 function Profile({ state, run, motion: [motionOn, setMotion] }: Common) {
-  const [link, setLink] = useState<{ code: string; self: boolean; link: string | null } | null>(null);
+  const [link, setLink] = useState<{ code: string; link: string | null } | null>(null);
   const [msg, setMsg] = useState('');
   const month = state.summary.today.slice(0, 7);
   const u = state.user;
@@ -186,13 +186,28 @@ function Profile({ state, run, motion: [motionOn, setMotion] }: Common) {
         ) : !state.whatsappReady ? (
           <p>O número do Profit ainda não foi configurado neste servidor. Os passos estão no README do projeto.</p>
         ) : link ? (
-          <><p>Envie <b>vincular {link.code}</b> {link.self ? 'na sua conversa com você mesmo no WhatsApp' : 'para o número do Profit'} em até 10 minutos.</p>
+          <><p>Envie <b>vincular {link.code}</b> {state.whatsappPersonal ? 'na sua conversa com você mesmo no WhatsApp' : 'para o número do Profit'} em até 10 minutos.</p>
             {link.link && <a className="btn primary" href={link.link} target="_blank" rel="noreferrer">Abrir no WhatsApp</a>}</>
         ) : (
-          <><p>Registre, pergunte e receba extratos pela conversa.</p>
-            <button className="primary" onClick={() => run(async () => setLink(await api('/api/settings', json('POST', { action: 'codigo-whatsapp' }))))}>Conectar WhatsApp</button></>
+          <><p>{state.whatsappPersonal
+            ? 'Por enquanto, o WhatsApp do Profit atende só o dono do número conectado. Você pode usar o assistente aqui no app. Se o número for seu, conecte.'
+            : 'Registre, pergunte e receba extratos pela conversa.'}</p>
+            <button className="primary" onClick={() => run(async () => setLink(await api('/api/settings', json('POST', { action: 'codigo-whatsapp' }))))}>{state.whatsappPersonal ? 'O número é meu' : 'Conectar WhatsApp'}</button></>
         )}
       </section>
+      {u.whatsapp && state.notices && (
+        <section className="card notices">
+          <h2>Avisos no WhatsApp</h2>
+          <small>Chegam por volta das 8h. Para parar pela conversa, escreva “parar avisos”.</small>
+          {([['due', 'Contas a vencer', 'Na véspera, no dia e quando atrasar'], ['week', 'Resumo da semana', 'Às segundas-feiras']] as const).map(([key, name, hint]) => (
+            <div className="motion" key={key}>
+              <div><b>{name}</b><small>{hint}</small></div>
+              <button role="switch" aria-checked={state.notices![key]} aria-label={name} className={state.notices![key] ? 'primary' : ''}
+                onClick={() => run(() => api('/api/settings', json('POST', { action: 'avisos', ...state.notices, [key]: !state.notices![key] })))}>{state.notices![key] ? 'Ligado' : 'Desligado'}</button>
+            </div>
+          ))}
+        </section>
+      )}
       <h2>Documentos</h2>
       <ul className="card list docs">
         {([['Extrato do mês', 'extrato', month], ['Resumo financeiro', 'resumo', ''], ['Contas a pagar', 'pagar', ''], ['Valores a receber', 'receber', '']] as const).map(([name, kind, ref]) => (

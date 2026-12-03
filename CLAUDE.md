@@ -23,7 +23,7 @@ Assistente financeiro pessoal em português, pelo app e pelo WhatsApp. Next.js (
 - `npm run demo`: apaga e recria só a conta fictícia em `.data/demo`. Pare o servidor `profit-demo` antes.
 - `npm run uazapi`: mostra se o WhatsApp está conectado. Com `-- https://dominio`, liga o webhook.
 
-Servidores em `.claude/launch.json`: `profit` (3000), `profit-teste` (3100, banco em memória), `profit-demo` (3200, dados fictícios). Os dois últimos precisam de `npm run build`. Para testar, use-os; nunca `.data/pg` nem o Supabase.
+Servidores em `.claude/launch.json`: `profit` (3000), `profit-teste` (3100, banco em memória), `profit-demo` (3200, dados fictícios). Os dois últimos precisam de `npm run build`. Para testar, use-os; nunca `.data/pg` nem o Supabase. Eles definem `PROFIT_DATA_DIR`, que vence a `DATABASE_URL` do `.env.local`; não inverta essa ordem em `lib/db.ts`.
 
 ## Onde está cada coisa
 
@@ -31,6 +31,7 @@ Servidores em `.claude/launch.json`: `profit` (3000), `profit-teste` (3100, banc
 - `.env.example`: todas as variáveis, com explicação.
 - `lib/assistant.ts`: conversa. `lib/parser.ts`, `lib/questions.ts`, `lib/menu.ts`: frases, perguntas e menus.
 - `lib/channel.ts`: regras do WhatsApp (cadastro automático, vínculo, link de acesso). `lib/uazapi.ts` e `lib/whatsapp.ts` (Meta) só traduzem cada API.
+- `lib/notices.ts`: avisos automáticos. `app/api/avisos` e `vercel.json`: agendamento diário.
 - `lib/finance.ts`: lançamentos, trilha e saldos. `lib/documents.ts`: PDF, imagem e planilha.
 - `lib/db.ts`: conexão, esquema e isolamento. `lib/auth.ts`, `lib/links.ts`: sessões e links de acesso.
 - `components/` e `app/globals.css`: telas. `tests/profit.test.ts`: testes.
@@ -51,6 +52,7 @@ Servidores em `.claude/launch.json`: `profit` (3000), `profit-teste` (3100, banc
 - Mudança no esquema entra como nova versão em `lib/db.ts`, depois de `UPGRADE`, sem editar as anteriores. A versão é reconhecida pela última tabela que cria. Aplique a mesma mudança no Supabase e avise antes de qualquer comando destrutivo.
 - O webhook da Uazapi só aceita eventos com o token da instância. Não registre o corpo do evento em log, pois ele contém o token.
 - O número atual da Uazapi é pessoal. O modo pessoal é o padrão; não ligue `UAZAPI_MODE=publico` sem pedido explícito. O Profit nunca pode responder às próprias mensagens (`wasSentByApi`, `track_source` e o freio em `lib/channel.ts`).
+- Aviso automático só para quem ligou, desligado por padrão, com saída fácil ("parar avisos"). Não crie mensagem não solicitada.
 - Conta criada pelo WhatsApp não tem senha (`password_hash` nulo).
 - Segredos ficam em `.env.local` ou na Vercel. Não peça nem repita chaves na conversa.
 

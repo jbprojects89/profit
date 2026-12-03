@@ -119,7 +119,7 @@ test('previsão e alertas', () => {
 
 test('menu, registro guiado e baixa por botão', async () => {
   const u = await newUser('m@t');
-  assert.equal((await handleMessage(u, { text: 'oi', source: 'texto' }))!.options!.length, 4);
+  assert.equal((await handleMessage(u, { text: 'oi', source: 'texto' }))!.options!.length, 5);
   await tap(u, 'm:registrar');
   await tap(u, 'r:out:0');
   assert.match((await say(u, '350 da Enel dia 20'))!, /Registrado: A Pagar/);
@@ -300,4 +300,62 @@ test('conexão com o Supabase confere o certificado', async () => {
   const c = pgConfig('postgresql://postgres.abc:s%40enha@aws-0-sa-east-1.pooler.supabase.com:6543/postgres?sslmode=require') as any;
   assert.ok(c.ssl.rejectUnauthorized && c.ssl.ca.includes('BEGIN CERTIFICATE') && !c.connectionString.includes('sslmode'));
   assert.equal((pgConfig('postgresql://localhost/x') as any).ssl, undefined);
+});
+
+test('avisos: só para quem ligou, uma vez cada, e só para o dono no modo pessoal', async () => {
+  const { dueNotice, runNotices, weekNotice, readPrefs } = await import('../lib/notices.ts');
+  const { createTransaction } = await import('../lib/finance.ts');
+  const day = '2026-12-07'; // segunda-feira
+  const bill = (u: string, counterparty: string, dueDate: string) => withUser(u, (q) => createTransaction(q, u, {
+    kind: 'a_pagar', amountCents: 10000, counterparty, category: 'Outros', paymentMethod: null, factDate: '2026-11-01', dueDate, attachmentId: null }, { source: 'app' }));
+  const person = async (email: string, phone: string) => {
+    const u = await newUser(email);
+    await system((q) => q('update users set whatsapp_phone=$2 where id=$1', [u, phone]));
+    return u;
+  };
+  const a = await person('av1@t', '5511900000001'), b = await person('av2@t', '5511900000002'), off = await person('av3@t', '5511900000003');
+  for (const u of [a, b, off]) await bill(u, 'Enel', addDays(day, 1));
+  await bill(a, 'Vence hoje', day);
+  await bill(a, 'Atraso um', addDays(day, -1));
+  await bill(a, 'Atraso tres', addDays(day, -3));
+  await bill(a, 'Atraso sete', addDays(day, -7));
+  await bill(a, 'Longe', addDays(day, 5));
+  const text = dueNotice(await all(a), day)!.text;
+  for (const name of ['Enel', 'Vence hoje', 'Atraso um', 'Atraso sete']) assert.ok(text.includes(name), name);
+  for (const name of ['Atraso tres', 'Longe']) assert.ok(!text.includes(name), name);
+  assert.equal(dueNotice([], day), null);
+  assert.match(weekNotice(await all(a), 0, day)!.text, /de 30\/11 a 06\/12/);
+
+  await tap(a, 'n:due:1');
+  await tap(a, 'n:week:1');
+  await say(b, 'ligar avisos');
+  await tap(b, 'n:due:1');
+  const sent: [string, any][] = [];
+  const send = async (to: string, r: any) => { sent.push([to, r]); return true; };
+  await runNotices(send, '5511900000001', day, 0);
+  assert.deepEqual(sent.map(([to]) => to), ['5511900000001', '5511900000001']);
+  await runNotices(send, null, day, 0);
+  await runNotices(send, null, day, 0);
+  assert.deepEqual(sent.map(([to]) => to), ['5511900000001', '5511900000001', '5511900000002']);
+  for (const [, r] of sent) {
+    assert.ok(r.text.length <= 1024 && r.options.length <= 10 && r.options.every((o: any) => o.title.length <= 24));
+  }
+  // A baixa pelo botão do aviso funciona.
+  const pay = sent.at(-1)![1].options.find((o: any) => o.id.startsWith('pay:')).id;
+  await tap(b, pay);
+  assert.equal((await all(b))[0].kind, 'saida');
+
+  await say(a, 'parar avisos');
+  assert.deepEqual(await withUser(a, (q) => readPrefs(q, a)), { due: false, week: false });
+  await runNotices(send, null, addDays(day, 7), 0);
+  assert.equal(sent.length, 3);
+  await assert.rejects(withUser(a, (q) => q('select * from notices')));
+  assert.equal((await withUser(b, (q) => q('select * from notice_prefs'))).length, 1);
+});
+
+test('banco local escolhido vence a DATABASE_URL', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const out = execFileSync(process.execPath, ['-e', `import('./lib/db.ts').then(async ({ system }) => { console.log((await system((q) => q('select 7 as n')))[0].n); process.exit(0); })`],
+    { env: { ...process.env, PROFIT_DATA_DIR: 'memory://', DATABASE_URL: 'postgresql://x:y@127.0.0.1:1/nada' }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  assert.equal(out.trim(), '7');
 });

@@ -1,7 +1,8 @@
 import { currentUser, fail } from '../../../lib/auth.ts';
 import { system, withUser } from '../../../lib/db.ts';
 import { listTransactions, summarize } from '../../../lib/finance.ts';
-import { uazapiReady } from '../../../lib/uazapi.ts';
+import { readPrefs } from '../../../lib/notices.ts';
+import { openToAll, uazapiReady } from '../../../lib/uazapi.ts';
 import { whatsappReady } from '../../../lib/whatsapp.ts';
 import type { AppState } from '../../../lib/types.ts';
 
@@ -10,7 +11,8 @@ export async function GET() {
   if (!userId) return fail('Entre na sua conta.', 401);
   const [u] = await system((q) => q(
     'select name, whatsapp_phone, opening_balance_cents::float8 as opening from users where id=$1', [userId]));
-  const { transactions, messages } = await withUser(userId, async (q) => ({
+  const { transactions, messages, prefs } = await withUser(userId, async (q) => ({
+    prefs: await readPrefs(q, userId),
     transactions: await listTransactions(q, userId),
     messages: await q(
       `select m.id::text as id, m.role, m.source, m.text, m.attachment_id, m.payload, a.mime, a.name, m.created_at
@@ -20,6 +22,8 @@ export async function GET() {
   const state: AppState = {
     user: { name: u.name, whatsapp: u.whatsapp_phone, openingBalance: u.opening },
     whatsappReady: whatsappReady() || uazapiReady(),
+    whatsappPersonal: uazapiReady() && !openToAll() && !whatsappReady(),
+    notices: uazapiReady() ? prefs : null,
     summary: summarize(transactions, u.opening),
     transactions,
     messages: messages.reverse().map((m) => ({

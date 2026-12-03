@@ -22,6 +22,7 @@ export const mainMenu = (name?: string): Reply => ({
     { id: 'm:consultar', title: 'Consultar', hint: 'Saldo, contas e últimos lançamentos' },
     { id: 'm:documentos', title: 'Documentos', hint: 'Extrato, relatórios e comprovantes' },
     { id: 'm:perguntas', title: 'Perguntas', hint: 'Dúvidas sobre o seu dinheiro' },
+    { id: 'm:avisos', title: 'Avisos', hint: 'Contas a vencer e resumo da semana' },
   ],
 });
 
