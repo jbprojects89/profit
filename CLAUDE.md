@@ -45,7 +45,7 @@ Servidores em `.claude/launch.json`: `profit` (3000), `profit-teste` (3100, banc
 
 ## Banco e segurança
 
-- Supabase: projeto `Finbot`, usado só como Postgres. O app não usa a API pública nem as chaves `anon`.
+- Supabase: projeto `Profit`, usado só como Postgres. O app não usa a API pública nem as chaves `anon`.
 - Dados financeiros passam por `withUser`, que ativa o isolamento por usuário. `system` é só para contas, sessões e vínculo do WhatsApp.
 - Toda tabela nova liga RLS e não dá acesso a `anon` nem `authenticated`.
 - Mudança no esquema entra como nova versão em `lib/db.ts`, depois de `UPGRADE`, sem editar as anteriores. A versão é reconhecida pela última tabela que cria. Aplique a mesma mudança no Supabase e avise antes de qualquer comando destrutivo.

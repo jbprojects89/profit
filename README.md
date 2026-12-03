@@ -26,7 +26,7 @@ As fotos são do Unsplash; os créditos estão em `public/img/CREDITOS.md`.
 
 ## Banco no Supabase
 
-As tabelas já estão no projeto Finbot. Em um projeto novo, o app cria tudo no primeiro acesso.
+As tabelas já estão no projeto Profit. Em um projeto novo, o app cria tudo no primeiro acesso.
 
 1. No painel do Supabase, abra o projeto e clique em Connect.
 2. Copie o endereço de **Transaction pooler** (porta 6543) e troque `[YOUR-PASSWORD]` pela senha do banco. Se não lembrar, redefina em Database, Settings. Codifique caracteres especiais da senha (`@` vira `%40`).
