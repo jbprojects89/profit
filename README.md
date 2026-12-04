@@ -108,7 +108,9 @@ Usa a WhatsApp Cloud API oficial da Meta. Você precisa de uma conta Meta Busine
 - **Registrar:** "paguei 85 no Pix para a padaria", ou Menu, Registrar.
 - **Consultar:** resumo, a pagar, a receber (com baixa por botão), últimos lançamentos.
 - **Perguntar:** "quanto gastei com mercado em novembro?", "posso gastar 200?", "quem me deve?".
-- **Documentos:** extrato em PDF, imagem ou planilha; resumo em PDF ou imagem; listas a pagar e a receber; registro de cada lançamento; comprovantes que você enviou.
+- **Documentos:** extrato, resumo, listas a pagar e a receber e relatório completo, em PDF, imagem ou planilha; registro de cada lançamento; comprovantes que você enviou. O PDF explica os números em frases. A planilha só traz dados: a primeira aba é o documento escolhido, e as outras trazem todo o histórico (Resumo, Mês a mês, Gastos por categoria, Onde gastou, Lançamentos e Em aberto), com fórmulas que somam a partir da aba Lançamentos.
+- **Análises:** período de um mês, 3, 6 ou 12 meses, tudo ou meses escolhidos; gráfico do saldo desde o primeiro lançamento, que mostra cada dia ao tocar ou arrastar; mês a mês; categorias que se abrem em onde gastou (Mercado, Padaria…); relatório do período em PDF e planilha.
+- **Menu lateral:** botão no alto de cada tela, com as seções, os documentos completos e a saída da conta.
 
 ## Como funciona
 

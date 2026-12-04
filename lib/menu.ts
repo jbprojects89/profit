@@ -11,7 +11,7 @@ export const AFTER_SAVE: Option[] = [MENU, { id: 'cmd:resumo', title: 'Resumo' }
 export const docOption = (d: DocSpec, title: string, hint?: string): Option => ({ id: `doc:${d.kind}:${d.format}:${d.ref}`, title, hint });
 
 export function parseDocId(id: string): DocSpec | null {
-  const m = id.match(/^doc:(extrato|resumo|pagar|receber|lancamento):(pdf|png|xlsx):([0-9a-f-]{0,36})$/);
+  const m = id.match(/^doc:(extrato|resumo|pagar|receber|lancamento|relatorio):(pdf|png|xlsx):([0-9a-f_-]{0,36})$/);
   return m ? { kind: m[1], format: m[2], ref: m[3] } as DocSpec : null;
 }
 
@@ -48,6 +48,8 @@ export function submenu(id: string, today: string): Reply | null {
       return { text: 'Qual documento você quer receber?', options: [
         { id: `f:${month}`, title: 'Extrato deste mês', hint: 'PDF, imagem ou planilha' },
         { id: `f:${last}`, title: 'Extrato do mês passado', hint: monthName(last) },
+        docOption({ kind: 'relatorio', format: 'xlsx', ref: '' }, 'Planilha completa', 'Todo o histórico, por mês e categoria'),
+        docOption({ kind: 'relatorio', format: 'pdf', ref: '' }, 'Relatório completo', 'Todo o histórico explicado, em PDF'),
         docOption({ kind: 'resumo', format: 'png', ref: '' }, 'Resumo em imagem'),
         docOption({ kind: 'resumo', format: 'pdf', ref: '' }, 'Resumo em PDF'),
         docOption({ kind: 'pagar', format: 'pdf', ref: '' }, 'Contas a pagar em PDF'),
@@ -77,6 +79,8 @@ export function documentRequest(text: string, today: string): Reply | { doc: Doc
   if (/^(?:(?:quero|ver|me (?:manda|envia|mande|envie)|manda|envia|mostra|preciso)\b.*)?(?:meus |os |dos |de )*comprovantes\b/.test(n)) return 'comprovantes';
   const format = /\bpdf\b/.test(n) ? 'pdf' : /\b(imagem|foto|png)\b/.test(n) ? 'png' : /\b(planilha|excel|xlsx)\b/.test(n) ? 'xlsx' : null;
   if (!format && /\b(paguei|recebi|gastei|comprei)\b/.test(n)) return null;
+  if (/\b(historico|planilha completa|relatorio completo|tudo)\b/.test(n) && (format || /\b(planilha|relatorio)\b/.test(n)))
+    return { doc: { kind: 'relatorio', format: format ?? 'xlsx', ref: '' } };
   if (/\bextrato\b/.test(n)) {
     const ref = parseMonth(n, today) ?? today.slice(0, 7);
     return format ? { doc: { kind: 'extrato', format, ref } } : askFormat(ref);

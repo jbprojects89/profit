@@ -33,7 +33,9 @@ Servidores em `.claude/launch.json`: `profit` (3000), `profit-teste` (3100, banc
 - `lib/ai.ts`: leitura de áudio e comprovante. `lib/spoken.ts`: fala para texto, com valor por extenso. `components/recorder.ts`, `dictation.ts` e `shrink.ts`: gravação, ditado e redução de fotos. Gravar e ditar ao mesmo tempo deixa o ditado mudo; não junte os dois.
 - `lib/channel.ts`: regras do WhatsApp (cadastro automático, vínculo, link de acesso). `lib/uazapi.ts` e `lib/whatsapp.ts` (Meta) só traduzem cada API.
 - `lib/notices.ts`: avisos automáticos. `app/api/avisos` e `vercel.json`: agendamento diário.
-- `lib/finance.ts`: lançamentos, trilha e saldos. `lib/documents.ts`: PDF, imagem e planilha.
+- `lib/finance.ts`: lançamentos, trilha e saldos. `lib/documents.ts`: PDF, imagem e planilha. `lib/report.ts`: contas por período, iguais na tela e nos documentos. `lib/xlsx.ts`: gera a planilha com abas, formatos e fórmulas.
+- Documentos: o PDF explica em frases; a planilha só traz dados, e toda planilha leva o histórico completo depois da aba do documento. As abas somam a partir de "Lançamentos" com fórmulas e guardam o valor já calculado.
+- `components/Chart.tsx`: gráfico de linha com toque, mouse e teclado. `touch-action: pan-y` deixa a tela rolar na vertical.
 - `lib/db.ts`: conexão, esquema e isolamento. `lib/auth.ts`, `lib/links.ts`: sessões e links de acesso.
 - `app/manifest.ts`, `public/sw.js`, `public/offline.html`, `components/Pwa.tsx` e `Install.tsx`: app instalável. O service worker só serve a página sem internet; não guarde páginas nem respostas da API nele.
 - `components/` e `app/globals.css`: telas. `tests/profit.test.ts`: testes.

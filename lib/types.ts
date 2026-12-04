@@ -46,9 +46,9 @@ export type Intent =
   | 'cancelar' | 'desfazer' | 'sim' | 'nao' | 'menu' | 'outro';
 
 export type DocSpec = {
-  kind: 'extrato' | 'resumo' | 'pagar' | 'receber' | 'lancamento';
+  kind: 'extrato' | 'resumo' | 'pagar' | 'receber' | 'lancamento' | 'relatorio';
   format: 'pdf' | 'png' | 'xlsx';
-  /** Mês (AAAA-MM) no extrato, id no lançamento, vazio nos demais. */
+  /** Mês (AAAA-MM) no extrato, id no lançamento, período (AAAA-MM_AAAA-MM, vazio = tudo) no relatório. */
   ref: string;
 };
 export type Option = { id: string; title: string; hint?: string };

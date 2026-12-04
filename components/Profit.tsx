@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { addDays, money, parseBRL, shortDate } from '../lib/format.ts';
 import type { AppState, Kind, Transaction } from '../lib/types.ts';
 import Chat from './Chat.tsx';
@@ -24,6 +24,7 @@ export default function Profit() {
   }, []);
   const [entry, setEntry] = useState<Kind | null>(null);
   const [open, setOpen] = useState<Transaction | null>(null);
+  const [menu, setMenu] = useState(false);
 
   const refresh = useCallback(async () => {
     try { setState(await api('/api/state')); } catch (e) { setError((e as Error).message); }
@@ -43,7 +44,8 @@ export default function Profit() {
   };
 
   if (!state) return <main className="loading">{error || 'Carregando seu dinheiro…'}</main>;
-  const common = { state, run, onOpen: setOpen, onNew: setEntry, go: setTab, motion };
+  const onMenu = () => setMenu(true);
+  const common = { state, run, onOpen: setOpen, onNew: setEntry, go: setTab, motion, onMenu };
 
   return (
     <div className="shell" data-tab={tab}>
@@ -58,19 +60,68 @@ export default function Profit() {
       <div className="stage">
         {(tab === 'inicio' || tab === 'chat') && <Home {...common} />}
         {tab === 'contas' && <Bills {...common} />}
-        {tab === 'analises' && <Insights state={state} />}
+        {tab === 'analises' && <Insights state={state} onMenu={onMenu} />}
         {tab === 'perfil' && <Profile {...common} />}
       </div>
-      <Chat state={state} run={run} visible={tab === 'chat'} />
+      <Chat state={state} run={run} visible={tab === 'chat'} onMenu={onMenu} />
       {entry && <NewEntry kind={entry} today={state.summary.today} run={run} onClose={() => setEntry(null)} />}
       {open && <Detail t={open} today={state.summary.today} run={run} onClose={() => setOpen(null)} />}
+      {menu && <Drawer state={state} tab={tab} go={(t) => { setTab(t); }} onClose={() => setMenu(false)} />}
     </div>
   );
 }
 
-type Common = { state: AppState; run: Run; onOpen: (t: Transaction) => void; onNew: (k: Kind) => void; go: (t: Tab) => void; motion: ReturnType<typeof useMotion> };
+type Common = {
+  state: AppState; run: Run; onOpen: (t: Transaction) => void; onNew: (k: Kind) => void; go: (t: Tab) => void;
+  motion: ReturnType<typeof useMotion>; onMenu: () => void;
+};
 
-function Home({ state, onOpen, onNew, go }: Common) {
+const MenuButton = ({ onMenu }: { onMenu: () => void }) => (
+  <button className="round menu-btn" aria-label="Abrir menu" onClick={onMenu}><Icon name="menu" /></button>
+);
+
+/** Menu lateral, como nos apps de banco: abre da esquerda e fecha deslizando. */
+function Drawer({ state, tab, go, onClose }: { state: AppState; tab: Tab; go: (t: Tab) => void; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => { if (!ref.current?.open) ref.current?.showModal(); }, []);
+  const close = (then?: () => void) => {
+    const d = ref.current;
+    if (!d || d.dataset.closing) return;
+    d.dataset.closing = 'true';
+    setTimeout(() => { d.close(); then?.(); }, systemCalm() && document.documentElement.dataset.motion !== 'on' ? 0 : 200);
+  };
+  const month = state.summary.today.slice(0, 7);
+  const u = state.user;
+  return (
+    <dialog ref={ref} className="drawer" aria-label="Menu" onClose={onClose}
+      onCancel={(e) => { e.preventDefault(); close(); }}
+      onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
+      <div className="drawer-in">
+        <header>
+          <span className="avatar">{u.name[0].toUpperCase()}</span>
+          <div><b>{u.name}</b><small>Saldo atual {money(state.summary.balance)}</small></div>
+          <button className="round" aria-label="Fechar menu" onClick={() => close()}><Icon name="fechar" /></button>
+        </header>
+        <nav aria-label="Seções">
+          {TABS.map(([id, label]) => (
+            <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => { go(id); close(); }}>
+              <Icon name={id} />{label}
+            </button>
+          ))}
+        </nav>
+        <h2>Documentos</h2>
+        <nav aria-label="Documentos" className="drawer-docs">
+          <a href="/api/documents?kind=relatorio&format=xlsx&ref=" download onClick={() => close()}><Icon name="planilha" /><span>Planilha completa<small>Todo o histórico, para o Excel</small></span></a>
+          <a href="/api/documents?kind=relatorio&format=pdf&ref=" download onClick={() => close()}><Icon name="doc" /><span>Relatório completo<small>Todo o histórico explicado, em PDF</small></span></a>
+          <a href={`/api/documents?kind=extrato&format=pdf&ref=${month}`} download onClick={() => close()}><Icon name="doc" /><span>Extrato do mês<small>PDF</small></span></a>
+        </nav>
+        <button className="drawer-out" onClick={async () => { await fetch('/api/auth/sair', { method: 'POST' }); location.reload(); }}><Icon name="sair" />Sair da conta</button>
+      </div>
+    </dialog>
+  );
+}
+
+function Home({ state, onOpen, onNew, go, onMenu }: Common) {
   const { summary: s, transactions } = state;
   const [limit, setLimit] = useState(6);
   const done = transactions.filter((t) => t.kind === 'entrada' || t.kind === 'saida');
@@ -86,6 +137,7 @@ function Home({ state, onOpen, onNew, go }: Common) {
   return (
     <Screen>
       <header className="hello">
+        <MenuButton onMenu={onMenu} />
         <span className="avatar">{state.user.name[0].toUpperCase()}</span>
         <div><small>Que bom te ver</small><b>{state.user.name}</b></div>
       </header>
@@ -130,7 +182,7 @@ function Home({ state, onOpen, onNew, go }: Common) {
   );
 }
 
-function Bills({ state, run, onOpen, onNew }: Common) {
+function Bills({ state, run, onOpen, onNew, onMenu }: Common) {
   const { summary: s, transactions } = state;
   const [kind, setKind] = useState<'a_pagar' | 'a_receber'>('a_pagar');
   const paying = kind === 'a_pagar';
@@ -140,7 +192,7 @@ function Bills({ state, run, onOpen, onNew }: Common) {
   const cover = s.payable ? Math.max(0, Math.min(100, (s.balance / s.payable) * 100)) : 100;
   return (
     <Screen tone="dark">
-      <header className="title"><h1>Contas</h1><button className="primary pill-btn" onClick={() => onNew(kind)}><Icon name="mais" />Adicionar</button></header>
+      <header className="title"><MenuButton onMenu={onMenu} /><h1>Contas</h1><button className="primary pill-btn" onClick={() => onNew(kind)}><Icon name="mais" />Adicionar</button></header>
       <div className="switch" data-on={paying ? 0 : 1} role="group" aria-label="Tipo de conta">
         <button aria-pressed={paying} onClick={() => setKind('a_pagar')}>A pagar</button>
         <button aria-pressed={!paying} onClick={() => setKind('a_receber')}>A receber</button>
@@ -176,14 +228,14 @@ function Bills({ state, run, onOpen, onNew }: Common) {
   );
 }
 
-function Profile({ state, run, motion: [motionOn, setMotion] }: Common) {
+function Profile({ state, run, motion: [motionOn, setMotion], onMenu }: Common) {
   const [link, setLink] = useState<{ code: string; link: string | null } | null>(null);
   const [msg, setMsg] = useState('');
   const month = state.summary.today.slice(0, 7);
   const u = state.user;
   return (
     <Screen>
-      <header className="hello"><span className="avatar">{u.name[0].toUpperCase()}</span><div><small>Sua conta</small><b>{u.name}</b></div></header>
+      <header className="hello"><MenuButton onMenu={onMenu} /><span className="avatar">{u.name[0].toUpperCase()}</span><div><small>Sua conta</small><b>{u.name}</b></div></header>
       <Install />
       <section className="tip wa">
         <h2>Profit no WhatsApp</h2>
@@ -216,10 +268,11 @@ function Profile({ state, run, motion: [motionOn, setMotion] }: Common) {
         </section>
       )}
       <h2>Documentos</h2>
+      <p className="note">Toda planilha vem completa: a primeira aba é o documento escolhido e as outras trazem todo o histórico, por mês, categoria e onde gastou.</p>
       <ul className="card list docs">
-        {([['Extrato do mês', 'extrato', month], ['Resumo financeiro', 'resumo', ''], ['Contas a pagar', 'pagar', ''], ['Valores a receber', 'receber', '']] as const).map(([name, kind, ref]) => (
+        {([['Histórico completo', 'relatorio', ''], ['Extrato do mês', 'extrato', month], ['Resumo financeiro', 'resumo', ''], ['Contas a pagar', 'pagar', ''], ['Valores a receber', 'receber', '']] as const).map(([name, kind, ref]) => (
           <li key={kind}><b>{name}</b><span>
-            {(kind === 'resumo' ? ['pdf', 'png'] : ['pdf', 'png', 'xlsx']).map((f) => (
+            {(kind === 'relatorio' ? ['pdf', 'xlsx'] : ['pdf', 'png', 'xlsx']).map((f) => (
               <a key={f} className="chip" download aria-label={`${name} em ${f}`} href={`/api/documents?kind=${kind}&format=${f}&ref=${ref}`}>{f === 'pdf' ? 'PDF' : f === 'png' ? 'Imagem' : 'Planilha'}</a>
             ))}
           </span></li>

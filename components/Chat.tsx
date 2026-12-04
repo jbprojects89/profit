@@ -8,7 +8,7 @@ import { api, Icon, type Run } from './ui.tsx';
 
 const docUrl = (d: DocSpec) => `/api/documents?kind=${d.kind}&format=${d.format}&ref=${d.ref}`;
 const DOC = {
-  extrato: 'Extrato', resumo: 'Resumo financeiro', pagar: 'Contas a pagar', receber: 'Valores a receber', lancamento: 'Registro de lançamento',
+  extrato: 'Extrato', resumo: 'Resumo financeiro', pagar: 'Contas a pagar', receber: 'Valores a receber', lancamento: 'Registro de lançamento', relatorio: 'Relatório completo',
 };
 const FORMAT = { pdf: 'PDF', png: 'Imagem', xlsx: 'Planilha' };
 const START: Option[] = [
@@ -20,8 +20,11 @@ const START: Option[] = [
 const aiHears = () => { try { return localStorage.getItem('profit-ia-ouve') === 'sim'; } catch { return false; } };
 const rememberAi = (ok: boolean) => { try { localStorage.setItem('profit-ia-ouve', ok ? 'sim' : 'nao'); } catch { /* vale na próxima */ } };
 
-export default function Chat({ state, run, visible }: { state: AppState; run: Run; visible: boolean }) {
+export default function Chat({ state, run, visible, onMenu }: { state: AppState; run: Run; visible: boolean; onMenu: () => void }) {
   const [text, setText] = useState('');
+  /** O texto da caixa veio do ditado? Ele fica para conferir e corrigir antes de enviar. */
+  const [spoken, setSpoken] = useState(false);
+  const box = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [rec, setRec] = useState<{ stop(): void; cancel(): void } | null>(null);
@@ -44,7 +47,7 @@ export default function Chat({ state, run, visible }: { state: AppState; run: Ru
     if (await run(async () => {
       const reply = await api('/api/chat', { method: 'POST', body: form });
       if (typeof reply?.heardByAi === 'boolean') rememberAi(reply.heardByAi);
-    }) && !option) { setText(''); setFile(null); }
+    }) && !option) { setText(''); setFile(null); setSpoken(false); }
     setBusy(null);
   }
 
@@ -54,13 +57,17 @@ export default function Chat({ state, run, visible }: { state: AppState; run: Ru
     try {
       // Sem IA liberada, o ditado entende na hora; gravar junto o deixaria mudo.
       if (!(state.ai && aiHears()) && canDictate()) {
-        const d = startDictation(setText, (said, problem) => {
+        // Ao parar, o texto fica na caixa: dá para conferir, completar ou corrigir e só então enviar.
+        const keep = text.trim();
+        const d = startDictation((t) => setText(keep ? `${keep} ${t}` : t), (said, problem) => {
           setRec(null);
-          if (said) send(said, null, undefined, true);
-          else setMicError(problem!);
+          if (said) {
+            setText(keep ? `${keep} ${said}` : said);
+            setSpoken(true);
+            setTimeout(() => { const el = box.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, 50);
+          } else setMicError(problem!);
         });
-        setText('');
-        setRec({ stop: d.stop, cancel() { d.cancel(); setText(''); setRec(null); } });
+        setRec({ stop: d.stop, cancel() { d.cancel(); setText(keep); setRec(null); } });
         return;
       }
       const r = await startRecording((f) => { setRec(null); send('', f); }, (m) => { setRec(null); setMicError(m); });
@@ -73,6 +80,7 @@ export default function Chat({ state, run, visible }: { state: AppState; run: Ru
   return (
     <section className="chat" aria-label="Assistente">
       <header className="chat-top">
+        <button className="round menu-btn" aria-label="Abrir menu" onClick={onMenu}><Icon name="menu" /></button>
         <span className="bot"><Icon name="chat" /></span>
         <div><h2>Assistente</h2><small>{state.user.whatsapp ? 'Também no seu WhatsApp' : 'Responde aqui e no WhatsApp'}</small></div>
         <button className="chip" disabled={busy !== null} onClick={() => send('Menu', null, 'menu')}>Menu</button>
@@ -97,18 +105,20 @@ export default function Chat({ state, run, visible }: { state: AppState; run: Ru
       </div>
       {micError && <p className="error" role="alert">{micError}</p>}
       {file && <p className="picked">{file.name} <button className="link" onClick={() => setFile(null)}>Remover</button></p>}
+      {spoken && !rec && text.trim() && <p className="note">Confira o que eu ouvi. Corrija se precisar, ou toque no microfone para continuar falando, e envie pela seta.</p>}
       {(rec || (state.ai && file)) && <p className="note">{rec && !(state.ai && aiHears()) && canDictate()
-        ? 'Fale e confira o texto abaixo. O ditado é do navegador, que pode enviar a voz ao fabricante dele.'
-        : `${rec || file?.type.startsWith('audio/') ? 'O áudio' : 'O arquivo'} será lido por IA externa, pela Vercel, com pedido para não treinar com ele.`} O lançamento é gravado direto; se errar, toque em Desfazer.</p>}
-      <form className="composer" onSubmit={(e) => { e.preventDefault(); send(text, file); }}>
+        ? 'Fale à vontade e toque no quadrado quando terminar. O texto fica na caixa para você conferir antes de enviar. O ditado é do navegador, que pode enviar a voz ao fabricante dele.'
+        : `${rec || file?.type.startsWith('audio/') ? 'O áudio' : 'O arquivo'} será lido por IA externa, pela Vercel, com pedido para não treinar com ele. O lançamento é gravado direto; se errar, toque em Desfazer.`}</p>}
+      <form className="composer" onSubmit={(e) => { e.preventDefault(); send(text, file, undefined, spoken); }}>
         {rec
           ? <button type="button" className="round" aria-label="Descartar gravação" onClick={rec.cancel}><Icon name="fechar" /></button>
           : <button type="button" className="round" aria-label="Enviar foto, PDF ou áudio" onClick={() => picker.current?.click()}><Icon name="clipe" /></button>}
-        <input aria-label="Mensagem" placeholder={rec ? 'Gravando. Toque no quadrado para enviar' : 'Paguei 85 no Pix…'} value={text} maxLength={2000}
-          disabled={Boolean(rec)} onChange={(e) => setText(e.target.value)} />
+        <input ref={box} aria-label="Mensagem" placeholder={rec ? 'Ouvindo. Toque no quadrado quando terminar' : 'Paguei 85 no Pix…'} value={text} maxLength={2000}
+          readOnly={Boolean(rec)} onChange={(e) => setText(e.target.value)} />
+        {!rec && spoken && text.trim() && <button type="button" className="round" aria-label="Continuar falando" onClick={record} disabled={busy !== null}><Icon name="mic" /></button>}
         {!rec && (text.trim() || file)
           ? <button className="round gold" aria-label="Enviar" disabled={busy !== null}><Icon name="enviar" /></button>
-          : <button type="button" className={`round gold ${rec ? 'recording' : ''}`} aria-label={rec ? 'Parar e enviar' : 'Gravar áudio'} onClick={record} disabled={busy !== null}><Icon name={rec ? 'parar' : 'mic'} /></button>}
+          : <button type="button" className={`round gold ${rec ? 'recording' : ''}`} aria-label={rec ? 'Parar de ouvir' : 'Falar ou gravar áudio'} onClick={record} disabled={busy !== null}><Icon name={rec ? 'parar' : 'mic'} /></button>}
         <input ref={picker} type="file" hidden accept={`image/jpeg,image/png,image/webp,application/pdf${state.ai ? ',audio/*' : ''}`}
           onChange={(e) => { setFile(e.target.files?.[0] ?? null); e.target.value = ''; }} />
       </form>

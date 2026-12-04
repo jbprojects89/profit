@@ -60,6 +60,9 @@ const PATHS: Record<string, string> = {
   fechar: 'M6 6l12 12M18 6L6 18',
   certo: 'M5 12l5 5 9-10',
   apagar: 'M9 5h11v14H9l-6-7zM12 9l5 6M17 9l-5 6',
+  menu: 'M4 7h16M4 12h16M4 17h11',
+  planilha: 'M4 4h16v16H4zM4 9h16M4 14h16M10 4v16',
+  sair: 'M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10',
 };
 export const Icon = ({ name }: { name: keyof typeof PATHS | string }) => (
   <svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d={PATHS[name]} /></svg>

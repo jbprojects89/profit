@@ -6,6 +6,17 @@ const PROBLEM: Record<string, string> = {
 };
 const UNAVAILABLE = 'O ditado não funciona neste navegador. Abra o app no Chrome, no Edge ou no Safari, fora de outros aplicativos, ou escreva.';
 
+/**
+ * Junta o que já foi dito com a frase nova. Ao reabrir o ditado, o Android às vezes repete
+ * as últimas palavras da frase anterior; a parte repetida entra uma vez só.
+ */
+export function merge(a: string, b: string) {
+  const A = a.split(/\s+/).filter(Boolean), B = b.split(/\s+/).filter(Boolean);
+  const same = (x: string[], y: string[]) => x.join(' ').toLowerCase() === y.join(' ').toLowerCase();
+  for (let k = Math.min(A.length, B.length, 8); k > 0; k--) if (same(A.slice(-k), B.slice(0, k))) return [...A, ...B.slice(k)].join(' ');
+  return [...A, ...B].join(' ');
+}
+
 export const canDictate = () => Boolean((window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition);
 
 export function startDictation(onText: (t: string) => void, onEnd: (text: string, problem: string | null) => void) {
@@ -13,7 +24,7 @@ export function startDictation(onText: (t: string) => void, onEnd: (text: string
   // No Android, o modo contínuo repete palavras; lá cada frase é uma sessão, reaberta até a pessoa parar.
   const restart = /Android/i.test(navigator.userAgent);
   let before = '', now = '', problem: string | null = null, stopped = false, cancelled = false, done = false;
-  const text = () => `${before} ${now}`.replace(/\s+/g, ' ').trim();
+  const text = () => merge(before, now);
   const finish = () => {
     if (done) return;
     done = true;

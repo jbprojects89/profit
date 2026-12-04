@@ -159,6 +159,15 @@ test('gera documentos com o conteúdo certo', async () => {
   const { unzipSync, strFromU8 } = await import('fflate');
   assert.match(strFromU8(unzipSync(new Uint8Array(await make('extrato', 'xlsx', month)))['xl/worksheets/sheet1.xml']), /<v>1000<\/v>/);
   for (const k of ['resumo', 'pagar', 'receber']) assert.ok((await make(k, 'pdf')).length > 500);
+  // Toda planilha traz o histórico completo depois da aba do documento escolhido.
+  for (const k of ['resumo', 'pagar', 'receber', 'relatorio']) {
+    const book = strFromU8(unzipSync(new Uint8Array(await make(k, 'xlsx')))['xl/workbook.xml']);
+    assert.match(book, /Lançamentos.*Em aberto/);
+  }
+  const full = unzipSync(new Uint8Array(await make('relatorio', 'xlsx')));
+  assert.match(strFromU8(full['xl/worksheets/sheet5.xml']), /Ana.*<v>1000<\/v>/);
+  assert.match(strFromU8(full['xl/worksheets/sheet2.xml']), /SUMIFS\(&#39;|SUMIFS\('Lançamentos'/);
+  assert.ok((await make('relatorio', 'pdf', `${month}_${month}`)).length > 500);
   const [t] = await all(u);
   assert.ok((await make('lancamento', 'pdf', t.id)).length > 500);
   assert.equal(await buildDocument(await newUser('r@t'), { kind: 'lancamento', format: 'pdf', ref: t.id }), null);
@@ -489,4 +498,26 @@ test('vários valores na mesma frase, sem repetir o verbo', () => {
   // O que não pode ser dividido.
   for (const [s, cents] of [['paguei 2 mil e 500 de aluguel', 250000], ['paguei R$ 1.234,56 no mercado', 123456], ['paguei 45,50 na padaria', 4550], ['gastei 20 reais e 50 centavos no lanche', 2050]] as const)
     assert.deepEqual(read(s).map((m) => m[2]), [cents], s);
+});
+
+test('análises por período: meses, categorias, saldo diário e ditado sem repetição', async () => {
+  const { byMonth, byCategory, dailyBalance, parsePeriod, monthsOf } = await import('../lib/report.ts');
+  const { parseDocId } = await import('../lib/menu.ts');
+  const { merge } = await import('../components/dictation.ts');
+  const tx = (kind: any, amountCents: number, counterparty: string | null, category: string, factDate: string) =>
+    ({ id: factDate + amountCents, kind, status: '', amountCents, counterparty, category, paymentMethod: null, factDate, dueDate: null, attachmentId: null });
+  const all = [tx('saida', 3000, 'Padaria', 'Alimentação', '2026-11-03'), tx('saida', 4500, 'Padaria', 'Alimentação', '2026-10-06'),
+    tx('saida', 32000, 'Mercado', 'Alimentação', '2026-10-10'), tx('entrada', 500000, null, 'Trabalho', '2026-10-05')];
+  const p = parsePeriod('2026-10_2026-11', all, '2026-12-04');
+  assert.deepEqual(monthsOf(p), ['2026-10', '2026-11']);
+  assert.deepEqual(parsePeriod('', all, '2026-12-04'), { from: '2026-10', to: '2026-12' });
+  const rows = byMonth(all, 10000, monthsOf(p));
+  assert.deepEqual(rows.map((r) => [r.income, r.spent, r.end]), [[500000, 36500, 473500], [0, 3000, 470500]]);
+  const [food] = byCategory(all, monthsOf(p));
+  assert.deepEqual(food.items.map((g) => [g.name, g.value, g.count]), [['Mercado', 32000, 1], ['Padaria', 7500, 2]]);
+  const days = dailyBalance(all, 10000, '2026-10-04', '2026-10-06');
+  assert.deepEqual(days.map((d) => d.value), [10000, 510000, 505500]);
+  assert.deepEqual(parseDocId('doc:relatorio:xlsx:2026-10_2026-12'), { kind: 'relatorio', format: 'xlsx', ref: '2026-10_2026-12' });
+  assert.equal(merge('paguei 50 no mercado', 'no mercado e 20 na padaria'), 'paguei 50 no mercado e 20 na padaria');
+  assert.equal(merge('recebi 200', 'da Ana'), 'recebi 200 da Ana');
 });
