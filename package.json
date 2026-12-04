@@ -12,6 +12,7 @@
     "start": "next start",
     "demo": "node scripts/demo.ts",
     "uazapi": "node --env-file=.env.local scripts/uazapi.ts",
+    "icons": "node scripts/icons.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.ts"
   },

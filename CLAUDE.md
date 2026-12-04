@@ -35,6 +35,7 @@ Servidores em `.claude/launch.json`: `profit` (3000), `profit-teste` (3100, banc
 - `lib/notices.ts`: avisos automáticos. `app/api/avisos` e `vercel.json`: agendamento diário.
 - `lib/finance.ts`: lançamentos, trilha e saldos. `lib/documents.ts`: PDF, imagem e planilha.
 - `lib/db.ts`: conexão, esquema e isolamento. `lib/auth.ts`, `lib/links.ts`: sessões e links de acesso.
+- `app/manifest.ts`, `public/sw.js`, `public/offline.html`, `components/Pwa.tsx` e `Install.tsx`: app instalável. O service worker só serve a página sem internet; não guarde páginas nem respostas da API nele.
 - `components/` e `app/globals.css`: telas. `tests/profit.test.ts`: testes.
 
 ## Regras do código

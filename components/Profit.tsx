@@ -4,6 +4,7 @@ import { addDays, money, parseBRL, shortDate } from '../lib/format.ts';
 import type { AppState, Kind, Transaction } from '../lib/types.ts';
 import Chat from './Chat.tsx';
 import Insights from './Insights.tsx';
+import Install from './Install.tsx';
 import { Detail, NewEntry } from './Sheets.tsx';
 import { api, Count, Icon, json, Parallax, Row, Screen, systemCalm, useMotion, type Run } from './ui.tsx';
 
@@ -16,6 +17,11 @@ export default function Profit() {
   const [state, setState] = useState<AppState | null>(null);
   const [error, setError] = useState('');
   const [tab, setTab] = useState<Tab>('inicio');
+  // Atalhos do ícone instalado abrem direto numa aba: /?aba=chat
+  useEffect(() => {
+    const aba = new URLSearchParams(location.search).get('aba');
+    if (TABS.some(([id]) => id === aba)) { setTab(aba as Tab); history.replaceState(null, '', '/'); }
+  }, []);
   const [entry, setEntry] = useState<Kind | null>(null);
   const [open, setOpen] = useState<Transaction | null>(null);
 
@@ -178,6 +184,7 @@ function Profile({ state, run, motion: [motionOn, setMotion] }: Common) {
   return (
     <Screen>
       <header className="hello"><span className="avatar">{u.name[0].toUpperCase()}</span><div><small>Sua conta</small><b>{u.name}</b></div></header>
+      <Install />
       <section className="tip wa">
         <h2>Profit no WhatsApp</h2>
         {u.whatsapp ? (

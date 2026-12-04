@@ -71,6 +71,18 @@ Cada pessoa liga os seus em Perfil ou escrevendo "avisos" na conversa. "parar av
 
 Saem só pela Uazapi; a API da Meta exigiria modelos aprovados. No modo pessoal, só o dono do número recebe. O agendamento está em `vercel.json`: todo dia às 8h de Brasília, com até 15 minutos de variação no plano gratuito da Vercel. Na Vercel, em Schedules, dá para ver cada execução e rodar na hora com Run Schedule. Uma execução que falha não é repetida.
 
+## App no celular
+
+O Profit pode ser instalado pelo navegador, com ícone na tela inicial e tela cheia, sem loja de aplicativos. Atualizações chegam sozinhas a cada publicação.
+
+- **Android e computador:** abra o endereço no Chrome ou no Edge e toque em Instalar, no cartão em Perfil ou no menu do navegador.
+- **iPhone:** abra no Safari, toque em Compartilhar e em Adicionar à Tela de Início.
+- Segurar o ícone mostra atalhos para Assistente e Contas.
+- Sem internet, aparece uma página de aviso. Nenhum dado financeiro fica guardado no aparelho.
+- `npm run icons` recria os ícones em `public/icons`.
+
+Para publicar na Play Store ou na App Store, é preciso empacotar o app e ter conta de desenvolvedor em cada loja.
+
 ## Publicar na Vercel
 
 1. Em vercel.com, importe o repositório `profit` do GitHub.
