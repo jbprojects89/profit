@@ -5,7 +5,8 @@ import { getTransaction, listTransactions, summarize } from './finance.ts';
 import { money, monthName, shortDate, todayISO } from './format.ts';
 import { addMonths, byCategory, byMonth, monthsOf, parsePeriod, periodName, shortMonth, signed, type Period } from './report.ts';
 import type { DocSpec, Transaction } from './types.ts';
-import { col, date, money as cash, month as monthCell, ref, workbook, type Cell, type SheetSpec } from './xlsx.ts';
+import { history, situation } from './workbook.ts';
+import { date, money as cash, workbook, type Cell, type SheetSpec } from './xlsx.ts';
 
 export type BuiltFile = { mime: string; name: string; data: Buffer };
 
@@ -108,7 +109,7 @@ export function buildModel(spec: DocSpec, all: Transaction[], opening: number, o
   };
 }
 
-const situation = (t: Transaction, today: string) => (!t.dueDate ? 'Sem data' : t.dueDate < today ? 'Atrasado' : 'No prazo');
+const bold = (c: Cell): Cell => ({ ...(c as { v: number }), s: 'boldMoney' });
 
 /** Relatório de um período: números, tabelas e uma leitura em frases. */
 function report(all: Transaction[], opening: number, owner: string, p: Period, today: string): Model {
@@ -153,112 +154,12 @@ export async function buildDocument(userId: string, spec: DocSpec): Promise<Buil
   }));
   const m = buildModel(spec, all, u.opening, u.name, one);
   if (!m) return null;
-  const today = todayISO();
-  const period = spec.kind === 'relatorio' ? parsePeriod(spec.ref, all, today) : parsePeriod('', all, today);
+  // A planilha sempre leva o histórico inteiro, do primeiro lançamento até hoje, qualquer que seja o documento.
   const data = spec.format === 'pdf' ? await toPdf(m) : spec.format === 'png' ? await toPng(m)
-    : workbook([...(m.sheet ? [m.sheet] : []), ...history(all, u.opening, period, today)]);
+    : workbook([...(m.sheet ? [m.sheet] : []), ...history(all, u.opening, u.name, todayISO())]);
   return { mime: MIME[spec.format], name: `${m.file}.${spec.format}`, data };
 }
 
-/**
- * Abas do histórico. "Lançamentos" é a base; as outras abas somam a partir dela com SOMASES,
- * então mudar um valor lá atualiza meses, categorias e saldo no próprio Excel.
- */
-export function history(all: Transaction[], opening: number, p: Period, today: string): SheetSpec[] {
-  const months = monthsOf(p);
-  const s = summarize(all, opening, today);
-  const items = oldestFirst(all).filter((t) => t.factDate.slice(0, 7) >= p.from && t.factDate.slice(0, 7) <= p.to);
-  const before = opening + oldestFirst(all).filter((t) => t.factDate < `${p.from}-01`).reduce((n, t) => n + signed(t), 0);
-  const L = ref('Lançamentos'), n = items.length + 1;
-  const desc = (t: Transaction) => t.counterparty ?? 'Sem descrição';
-
-  let run = before;
-  const lanc: SheetSpec = {
-    name: 'Lançamentos',
-    head: ['Data', 'Mês', 'Tipo', 'Categoria', 'Descrição', 'Forma de pagamento', 'Entrada', 'Saída', 'Saldo'],
-    widths: [12, 11, 9, 18, 26, 22, 14, 14, 15],
-    rows: items.map((t, i) => {
-      run += signed(t);
-      const r = i + 2;
-      return [date(t.factDate), monthCell(t.factDate.slice(0, 7)), t.kind === 'entrada' ? 'Entrada' : 'Saída', t.category, desc(t), t.paymentMethod ?? '',
-        t.kind === 'entrada' ? cash(t.amountCents) : null, t.kind === 'saida' ? cash(t.amountCents) : null,
-        cash(run, i ? `I${r - 1}+G${r}-H${r}` : `${before / 100}+G${r}-H${r}`)];
-    }),
-    total: items.length ? ['Total', '', '', '', '', '', bold(cash(sumOf(items, 'entrada'), `SUBTOTAL(109,G2:G${n})`)), bold(cash(sumOf(items, 'saida'), `SUBTOTAL(109,H2:H${n})`)), ''] : undefined,
-  };
-
-  const mrows = byMonth(all, opening, months);
-  const mes: SheetSpec = {
-    name: 'Mês a mês', head: ['Mês', 'Entradas', 'Saídas', 'Resultado', 'Saldo no fim do mês'], widths: [12, 15, 15, 15, 20],
-    rows: mrows.map((m, i) => {
-      const r = i + 2;
-      return [monthCell(m.month), cash(m.income, `SUMIFS(${L}!$G:$G,${L}!$B:$B,$A${r})`), cash(m.spent, `SUMIFS(${L}!$H:$H,${L}!$B:$B,$A${r})`),
-        cash(m.result, `B${r}-C${r}`), cash(m.end, i ? `E${r - 1}+D${r}` : `${before / 100}+D${r}`)];
-    }),
-    total: ['Total', ...[(m: typeof mrows[0]) => m.income, (m: typeof mrows[0]) => m.spent, (m: typeof mrows[0]) => m.result].map((get, k) =>
-      bold(cash(mrows.reduce((a, m) => a + get(m), 0), `SUM(${col(k + 1)}2:${col(k + 1)}${mrows.length + 1})`))), ''],
-  };
-
-  const cats = byCategory(all, months);
-  const spent = cats.reduce((a, c) => a + c.value, 0);
-  const last = cats.length + 1, tc = col(months.length + 1);
-  const cat: SheetSpec = {
-    name: 'Gastos por categoria', head: ['Categoria', ...months.map((m) => shortMonth(m)), 'Total', 'Parte'],
-    widths: [20, ...months.map(() => 12), 14, 9],
-    rows: cats.map((c, i) => {
-      const r = i + 2;
-      return [c.name, ...months.map((m) => cash(
-        all.filter((t) => t.kind === 'saida' && t.category === c.name && t.factDate.startsWith(m)).reduce((a, t) => a + t.amountCents, 0),
-        `SUMIFS(${L}!$H:$H,${L}!$D:$D,$A${r},${L}!$B:$B,DATE(${m.slice(0, 4)},${+m.slice(5)},1))`)),
-      cash(c.value, `SUM(B${r}:${col(months.length)}${r})`), { v: c.share, s: 'pct', f: `IF(SUM($${tc}$2:$${tc}$${last})=0,0,${tc}${r}/SUM($${tc}$2:$${tc}$${last}))` }];
-    }),
-    total: cats.length ? ['Total', ...months.map((_, j) => bold(cash(mrows[j].spent, `SUM(${col(j + 1)}2:${col(j + 1)}${last})`))),
-      bold(cash(spent, `SUM(${tc}2:${tc}${last})`)), { v: spent ? 1 : 0, s: 'boldPct' }] : undefined,
-  };
-
-  const places = cats.flatMap((c) => c.items.map((g) => ({ ...g, cat: c.name })));
-  const lastSeen = (c: string, d: string) => items.filter((t) => t.kind === 'saida' && t.category === c && desc(t) === d).at(-1)?.factDate ?? today;
-  const det: SheetSpec = {
-    name: 'Onde gastou', head: ['Categoria', 'Descrição', 'Vezes', 'Total', 'Média', 'Última vez'], widths: [18, 26, 8, 14, 14, 12],
-    rows: places.map((g, i) => {
-      const r = i + 2;
-      const crit = `${L}!$D:$D,$A${r},${L}!$E:$E,$B${r}`;
-      return [g.cat, g.name, { v: g.count, s: 'int', f: `COUNTIFS(${crit},${L}!$C:$C,"Saída")` }, cash(g.value, `SUMIFS(${L}!$H:$H,${crit})`),
-        cash(Math.round(g.value / g.count), `IF(C${r}=0,0,D${r}/C${r})`), date(lastSeen(g.cat, g.name))];
-    }),
-  };
-
-  const open = all.filter((t) => t.kind === 'a_pagar' || t.kind === 'a_receber')
-    .sort((a, b) => a.kind.localeCompare(b.kind) || (a.dueDate ?? '9').localeCompare(b.dueDate ?? '9'));
-  const aberto: SheetSpec = {
-    name: 'Em aberto', head: ['Tipo', 'Data prevista', 'Descrição', 'Categoria', 'Valor', 'Situação'], widths: [11, 14, 26, 18, 14, 12],
-    rows: open.map((t) => [t.kind === 'a_pagar' ? 'A pagar' : 'A receber', t.dueDate ? date(t.dueDate) : 'Sem data', desc(t), t.category, cash(t.amountCents), situation(t, today)]),
-  };
-
-  const rL = lanc.rows.length + 1;
-  const resumo: SheetSpec = {
-    name: 'Resumo', head: ['Item', 'Valor'], widths: [30, 18],
-    rows: [
-      ['Período', periodName(p)],
-      ['Saldo no início do período', cash(before)],
-      ['Entradas no período', cash(sumOf(items, 'entrada'), items.length ? `SUM(${L}!G2:G${rL})` : undefined)],
-      ['Saídas no período', cash(sumOf(items, 'saida'), items.length ? `SUM(${L}!H2:H${rL})` : undefined)],
-      ['Resultado do período', cash(sumOf(items, 'entrada') - sumOf(items, 'saida'), 'B4-B5')],
-      ['Saldo no fim do período', cash(before + sumOf(items, 'entrada') - sumOf(items, 'saida'), 'B3+B6')],
-      ['Gasto médio por mês', cash(Math.round(sumOf(items, 'saida') / months.length), `B5/${months.length}`)],
-      ['Saldo atual', cash(s.balance)],
-      ['A receber', cash(s.receivable)],
-      ['A pagar', cash(s.payable)],
-      ['Saldo projetado', cash(s.projected, 'B9+B10-B11')],
-      ['Lançamentos no período', { v: items.length, s: 'int' }],
-      ['Gerada em', date(today)],
-    ],
-  };
-  return [resumo, mes, cat, det, lanc, aberto];
-}
-
-const bold = (c: Cell): Cell => ({ ...(c as { v: number }), s: 'boldMoney' });
-const sumOf = (items: Transaction[], kind: string) => items.filter((t) => t.kind === kind).reduce((n, t) => n + t.amountCents, 0);
 
 /** As fontes padrão do PDF só têm caracteres latinos; o resto vira "?". */
 function latin(font: PDFFont, s: string) {

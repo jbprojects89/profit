@@ -141,8 +141,8 @@ export default function Insights({ state, onMenu }: { state: AppState; onMenu: (
       {s.signals.length > 1 && <><h2>O que observar</h2><ul className="card signals">{s.signals.slice(1).map((x) => <li key={x.text} data-tone={x.tone}><b>{x.tone === 'atencao' ? 'Atenção' : 'Bom sinal'}</b> {x.text}</li>)}</ul></>}
 
       <section className="card report">
-        <div><b>Relatório de {periodName(p)}</b><small>O PDF explica os números; a planilha traz cada lançamento, por mês e por categoria.</small></div>
-        <span><a className="chip" download href={doc('pdf')}>PDF</a><a className="chip" download href={doc('xlsx')}>Planilha</a></span>
+        <div><b>Relatório de {periodName(p)}</b><small>O PDF explica o período escolhido. A planilha completa traz todo o histórico, com painel, balanço, resultado mês a mês e gráficos.</small></div>
+        <span><a className="chip" download href={doc('pdf')}>PDF do período</a><a className="chip" download href={doc('xlsx')}>Planilha completa</a></span>
       </section>
     </Screen>
   );

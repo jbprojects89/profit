@@ -165,8 +165,8 @@ test('gera documentos com o conteúdo certo', async () => {
     assert.match(book, /Lançamentos.*Em aberto/);
   }
   const full = unzipSync(new Uint8Array(await make('relatorio', 'xlsx')));
-  assert.match(strFromU8(full['xl/worksheets/sheet5.xml']), /Ana.*<v>1000<\/v>/);
-  assert.match(strFromU8(full['xl/worksheets/sheet2.xml']), /SUMIFS\(&#39;|SUMIFS\('Lançamentos'/);
+  assert.match(strFromU8(full['xl/worksheets/sheet7.xml']), /Ana.*<v>1000<\/v>/);
+  assert.match(strFromU8(full['xl/worksheets/sheet4.xml']), /SUMIFS\(&#39;|SUMIFS\('Lançamentos'/);
   assert.ok((await make('relatorio', 'pdf', `${month}_${month}`)).length > 500);
   const [t] = await all(u);
   assert.ok((await make('lancamento', 'pdf', t.id)).length > 500);

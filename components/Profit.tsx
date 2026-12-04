@@ -268,7 +268,7 @@ function Profile({ state, run, motion: [motionOn, setMotion], onMenu }: Common) 
         </section>
       )}
       <h2>Documentos</h2>
-      <p className="note">Toda planilha vem completa: a primeira aba é o documento escolhido e as outras trazem todo o histórico, por mês, categoria e onde gastou.</p>
+      <p className="note">Toda planilha vem completa, do primeiro lançamento até hoje: painel com indicadores e gráficos, balanço patrimonial, resultado mês a mês, fluxo de caixa, categorias, onde gastou e cada lançamento.</p>
       <ul className="card list docs">
         {([['Histórico completo', 'relatorio', ''], ['Extrato do mês', 'extrato', month], ['Resumo financeiro', 'resumo', ''], ['Contas a pagar', 'pagar', ''], ['Valores a receber', 'receber', '']] as const).map(([name, kind, ref]) => (
           <li key={kind}><b>{name}</b><span>
