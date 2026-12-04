@@ -21,6 +21,7 @@ export function spokenToText(text: string) {
   const digits = /\d/.test(text);
   return text.normalize('NFC')
     .replace(NUMBER, (m, currency) => (currency || (!digits && value(m) >= 10) ? String(value(m)) : m))
+    .replace(/(?<![\d.,])(\d{1,3})\s+mil(?:\s+e)?\s+(\d{1,3})(?![\d.,]|\s*mil)/gi, (_, m, r) => String(Number(m) * 1000 + Number(r)))
     .replace(/(\d+)\s+(?:reais|real)\s+e\s+(\d{1,2})(?:\s+centavos?)?(?!\d)/gi, (_, r, c) => `${r},${c.padStart(2, '0')} reais`)
     .replace(/[,\s]*(?<!\p{L})(?:(?:anota|anote|registra|registre|marca|lan[çc]a)(?:r)?\s+(?:a[íi]|isso|para mim|pra mim)|por favor)(?!\p{L})/giu, ' ')
     .replace(/[ \t]+/g, ' ').trim();

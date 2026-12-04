@@ -475,3 +475,18 @@ test('fala vira lançamento: valor por extenso, "anota aí" e ditado sem gravaç
   assert.equal(summarize(await all(u), 0).balance, -7500);
   assert.match((await speak('quanto gastei este mês?'))!.text, /75,00/);
 });
+
+test('vários valores na mesma frase, sem repetir o verbo', () => {
+  const D = '2026-12-04';
+  const read = (s: string) => parseLocal(s, D).movements.map((m) => [m.direction, m.settled, m.amountCents, m.counterparty, m.paymentMethod, m.factDate ?? m.dueDate]);
+  assert.deepEqual(read('paguei R$ 45 de cabelo para o João e 10 de conta de internet'), [['out', true, 4500, 'João', null, null], ['out', true, 1000, null, null, null]]);
+  assert.deepEqual(read('gastei 45 na padaria, 30 na farmácia e mais 20 de uber').map((m) => [m[2], m[3]]), [[4500, 'Padaria'], [3000, 'Farmácia'], [2000, 'Uber']]);
+  assert.deepEqual(read('gastei quarenta e cinco na padaria e trinta reais na farmácia').map((m) => m[2]), [4500, 3000]);
+  assert.deepEqual(read('recebi 200 do João e 100 da Ana').map((m) => [m[0], m[2], m[3]]), [['in', 20000, 'João'], ['in', 10000, 'Ana']]);
+  assert.deepEqual(read('ontem paguei 50 no mercado e 20 na padaria').map((m) => m[5]), ['2026-12-03', '2026-12-03']);
+  assert.deepEqual(read('tenho 350 para pagar dia 20 e 100 dia 25').map((m) => [m[1], m[2], m[5]]), [[false, 35000, '2026-12-20'], [false, 10000, '2026-12-25']]);
+  assert.deepEqual(read('paguei 30 no pix e 40 no cartão de crédito').map((m) => m[4]), ['Pix', 'Cartão de Crédito']);
+  // O que não pode ser dividido.
+  for (const [s, cents] of [['paguei 2 mil e 500 de aluguel', 250000], ['paguei R$ 1.234,56 no mercado', 123456], ['paguei 45,50 na padaria', 4550], ['gastei 20 reais e 50 centavos no lanche', 2050]] as const)
+    assert.deepEqual(read(s).map((m) => m[2]), [cents], s);
+});

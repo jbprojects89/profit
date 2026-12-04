@@ -128,7 +128,10 @@ function counterparty(text: string): string | null {
   if (subject && !NOT_NAMES.has(normalize(subject[1]))) return clean(subject[1]);
 
   const re = /(?<=^|[\s,|])(?:para|pra|pro|ao|à|na|no|da|do|de|com|em)\s+(?:(?:o|a|os|as)\s+)?(?!(?:pagar|receber)(?!\p{L}))(\p{L}[\p{L}'’&-]*(?:\s+(?!(?:para|pra|pro|no|na|com|em|que|vence|me)\s)\p{L}[\p{L}'’&-]*){0,3})/giu;
-  for (const m of t.matchAll(re)) {
+  // "45 de cabelo para o João": quem recebe vem depois de "para"; "de cabelo" é o motivo.
+  const found = [...t.matchAll(re)];
+  const to = (m: RegExpMatchArray) => /^(?:para|pra|pro|ao)\s/i.test(m[0]);
+  for (const m of [...found.filter(to), ...found.filter((m) => !to(m))]) {
     const name = clean(m[1]);
     if (name) return name;
   }
@@ -194,8 +197,36 @@ export function parseLocal(text: string, today: string): Interpretation {
   const parts = spokenToText(text)
     .split(/\n+|;\s*|(?:,\s*|\s+e\s+|,\s*e\s+)(?=(?:tamb[eé]m\s+)?(?:paguei|recebi|gastei|comprei|tenho|devo|vendi)\b)/i)
     .map((s) => s.trim()).filter(Boolean);
-  const movements = parts
-    .map((p) => parseMovement(p, today))
-    .filter((m) => m.amountCents !== null || m.direction !== null || m.settled !== null);
+  const movements: Draft[] = [];
+  for (const part of parts) {
+    // "Paguei 45 de cabelo e 10 de internet": o segundo herda o "paguei" e a data do primeiro.
+    let prev: Draft | null = null;
+    for (const piece of byAmount(part)) {
+      const m = parseMovement(piece, today, prev ?? undefined);
+      if (prev && !m.factDate && !m.dueDate) { m.factDate = prev.factDate; m.dueDate = prev.dueDate; }
+      if (m.amountCents !== null || m.direction !== null || m.settled !== null) movements.push(m);
+      prev = m;
+    }
+  }
   return { intent: movements.length ? 'registrar' : 'outro', movements };
+}
+
+/**
+ * Corta onde começa outro valor: depois de "e", "mais", "e mais" ou vírgula com espaço.
+ * Não corta "2 mil e 500", "dia 10 e 20" nem "45,50", e só separa se cada pedaço tiver o seu valor.
+ */
+function byAmount(part: string): string[] {
+  const text = spokenToText(part);
+  const cut = /(?<!\b(?:mil|dia|dias|de|x)),?\s+(?:e\s+)?(?:mais\s+)?(?=(?:r\$\s*)?\d)|,\s+(?=(?:r\$\s*)?\d)/giu;
+  const pieces: string[] = [];
+  let start = 0;
+  for (const m of text.matchAll(cut)) {
+    const before = text.slice(start, m.index);
+    // Só corta depois de um valor e com uma palavra de ligação; "paguei 45" sozinho não se divide.
+    if (!/\d/.test(before) || !/(?:,|\be\b|\bmais\b)/i.test(m[0])) continue;
+    pieces.push(before);
+    start = m.index + m[0].length;
+  }
+  pieces.push(text.slice(start));
+  return pieces.map((s) => s.trim()).filter(Boolean);
 }
