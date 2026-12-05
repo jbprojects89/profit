@@ -108,7 +108,7 @@ export default function Chat({ state, run, visible, onMenu }: { state: AppState;
       {spoken && !rec && text.trim() && <p className="note">Confira o que eu ouvi. Corrija se precisar, ou toque no microfone para continuar falando, e envie pela seta.</p>}
       {(rec || (state.ai && file)) && <p className="note">{rec && !(state.ai && aiHears()) && canDictate()
         ? 'Fale à vontade e toque no quadrado quando terminar. O texto fica na caixa para você conferir antes de enviar. O ditado é do navegador, que pode enviar a voz ao fabricante dele.'
-        : `${rec || file?.type.startsWith('audio/') ? 'O áudio' : 'O arquivo'} será lido por IA externa, pela Vercel, com pedido para não treinar com ele. O lançamento é gravado direto; se errar, toque em Desfazer.`}</p>}
+        : `${rec || file?.type.startsWith('audio/') ? 'O áudio' : 'O arquivo'} ${state.aiBy === 'gemini' ? 'será lido pelo Gemini, do Google, que no plano grátis pode usar o conteúdo para melhorar os produtos dele.' : 'será lido por IA externa, pela Vercel, com pedido para não treinar com ele.'} O lançamento é gravado direto; se errar, toque em Desfazer.`}</p>}
       <form className="composer" onSubmit={(e) => { e.preventDefault(); send(text, file, undefined, spoken); }}>
         {rec
           ? <button type="button" className="round" aria-label="Descartar gravação" onClick={rec.cancel}><Icon name="fechar" /></button>

@@ -1,7 +1,7 @@
 import { currentUser, fail } from '../../../lib/auth.ts';
 import { system, withUser } from '../../../lib/db.ts';
 import { listTransactions, summarize } from '../../../lib/finance.ts';
-import { aiReady } from '../../../lib/ai.ts';
+import { aiBy, aiReady } from '../../../lib/ai.ts';
 import { readPrefs } from '../../../lib/notices.ts';
 import { openToAll, uazapiReady } from '../../../lib/uazapi.ts';
 import { whatsappReady } from '../../../lib/whatsapp.ts';
@@ -25,6 +25,7 @@ export async function GET() {
     whatsappReady: whatsappReady() || uazapiReady(),
     whatsappPersonal: uazapiReady() && !openToAll() && !whatsappReady(),
     ai: aiReady(),
+    aiBy: aiBy(),
     notices: uazapiReady() ? prefs : null,
     summary: summarize(transactions, u.opening),
     transactions,

@@ -109,6 +109,8 @@ export type AppState = {
   whatsappPersonal: boolean;
   /** Áudio e imagem são lidos por IA neste servidor. */
   ai: boolean;
+  /** Quem lê áudio e arquivo: o Gemini (Google) ou o AI Gateway da Vercel. */
+  aiBy?: 'gemini' | 'vercel';
   /** Avisos automáticos; null quando este servidor não os envia. */
   notices: NoticePrefs | null;
   summary: Summary;

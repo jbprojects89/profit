@@ -521,3 +521,37 @@ test('análises por período: meses, categorias, saldo diário e ditado sem repe
   assert.equal(merge('paguei 50 no mercado', 'no mercado e 20 na padaria'), 'paguei 50 no mercado e 20 na padaria');
   assert.equal(merge('recebi 200', 'da Ana'), 'recebi 200 da Ana');
 });
+
+test('IA pelo Gemini: com GEMINI_API_KEY, áudio e comprovante vão para o Google', async () => {
+  const real = globalThis.fetch;
+  const calls: { url: string; headers: any; body: any }[] = [];
+  let reply = '', failSchema = false;
+  process.env.GEMINI_API_KEY = 'g';
+  globalThis.fetch = (async (url: any, init: any) => {
+    if (!String(url).startsWith('https://generativelanguage.googleapis.com')) return real(url, init);
+    const body = JSON.parse(init.body);
+    calls.push({ url: String(url), headers: init.headers, body });
+    if (failSchema && body.generationConfig.responseJsonSchema) return new Response('schema', { status: 400 });
+    const audio = body.contents[0].parts.some((p: any) => p.inlineData?.mimeType?.startsWith('audio/'));
+    return Response.json({ candidates: [{ content: { parts: [{ text: audio ? 'paguei 20 no café' : reply }] } }] });
+  }) as typeof fetch;
+  const today = todayISO();
+  const send = (u: string, mime: string) => handleMessage(u, { text: '', source: mime.startsWith('audio/') ? 'audio' : 'texto', file: { mime, name: 'x', data: Buffer.from('x') } });
+  try {
+    const u = await newUser('gemini@t');
+    reply = JSON.stringify({ movements: [{ direction: 'out', settled: true, amount: 20, counterparty: 'Café', category: null, method: 'Pix', date: today }] });
+    assert.match((await send(u, 'audio/ogg; codecs=opus'))!.text, /Registrado: Pago, R\$\s20,00 \(Café\) via Pix/);
+    assert.equal(calls[0].headers['x-goog-api-key'], 'g');
+    assert.match(calls[0].url, /gemini-flash-latest:generateContent$/);
+    assert.equal(calls[0].body.contents[0].parts[0].inlineData.mimeType, 'audio/ogg');
+    assert.ok(calls.every((c) => !c.url.includes('ai-gateway')));
+
+    // PDF vai como arquivo; resposta em bloco de código e modelo que recusa o esquema também funcionam.
+    failSchema = true;
+    reply = '```json\n' + JSON.stringify({ movements: [{ direction: 'out', settled: true, amount: 75.5, counterparty: 'Farmácia', category: null, method: null, date: today }] }) + '\n```';
+    assert.match((await send(u, 'application/pdf'))!.text, /75,50 \(Farmácia\)/);
+    assert.equal(calls.at(-1)!.body.contents[0].parts[1].inlineData.mimeType, 'application/pdf');
+    reply = '{"movements":[]}';
+    assert.match((await send(u, 'image/png'))!.text, /não encontrei um valor/);
+  } finally { globalThis.fetch = real; delete process.env.GEMINI_API_KEY; }
+});
