@@ -6,17 +6,22 @@ import { ImageResponse } from 'next/og.js';
 const GREEN = '#0d3b2c', DEEP = '#0a2f23', GOLD = '#e8b24a', CREAM = '#f6f0e3';
 const box = (style: object) => h('div', { style: { position: 'absolute', display: 'flex', ...style } });
 
-/** `safe`: fração ocupada pelo desenho. Ícone "maskable" é recortado pelo sistema e precisa de folga. */
+/** `safe`: fração ocupada pelo desenho. Ícone "maskable" é recortado pelo sistema e precisa de folga.
+ * Logo do FinançasPro: um "F" dourado cujos braços terminam em três barras crescentes, de gráfico. */
 function mark(size: number, safe: number, round: boolean) {
-  const s = size * safe;
+  const s = size * safe, r = s * 0.045;
   return h('div', { style: {
     width: size, height: size, display: 'flex', alignItems: 'center', justifyContent: 'center',
     background: `linear-gradient(150deg, ${GREEN}, ${DEEP})`, borderRadius: round ? size * 0.22 : 0,
   } }, h('div', { style: { width: s, height: s, position: 'relative', display: 'flex' } },
-    box({ left: s * 0.18, top: s * 0.14, width: s * 0.17, height: s * 0.72, background: GOLD, borderRadius: s * 0.05 }),
-    box({ left: s * 0.28, top: s * 0.14, width: s * 0.5, height: s * 0.46, borderTop: `${s * 0.17}px solid ${GOLD}`,
-      borderRight: `${s * 0.17}px solid ${GOLD}`, borderBottom: `${s * 0.17}px solid ${GOLD}`, borderRadius: `0 ${s * 0.23}px ${s * 0.23}px 0` }),
-    box({ right: s * 0.1, bottom: s * 0.1, width: s * 0.2, height: s * 0.2, borderRadius: s, background: CREAM }),
+    // Haste e braços do F.
+    box({ left: s * 0.12, top: s * 0.1, width: s * 0.17, height: s * 0.8, background: GOLD, borderRadius: r }),
+    box({ left: s * 0.12, top: s * 0.1, width: s * 0.56, height: s * 0.16, background: GOLD, borderRadius: r }),
+    box({ left: s * 0.12, top: s * 0.42, width: s * 0.4, height: s * 0.15, background: GOLD, borderRadius: r }),
+    // Barras crescentes, em creme, ao pé do F.
+    box({ left: s * 0.4, bottom: s * 0.1, width: s * 0.12, height: s * 0.2, background: CREAM, borderRadius: r }),
+    box({ left: s * 0.58, bottom: s * 0.1, width: s * 0.12, height: s * 0.36, background: CREAM, borderRadius: r }),
+    box({ left: s * 0.76, bottom: s * 0.1, width: s * 0.12, height: s * 0.54, background: CREAM, borderRadius: r }),
   ));
 }
 

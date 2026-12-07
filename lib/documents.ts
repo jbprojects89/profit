@@ -21,7 +21,7 @@ type Model = {
   sheet?: SheetSpec;
 };
 
-const NOTE = 'Gerado pelo Profit a partir dos seus registros. Não é documento bancário nem comprovante de pagamento.';
+const NOTE = 'Gerado pelo FinançasPro a partir dos seus registros. Não é documento bancário nem comprovante de pagamento.';
 const MIME = {
   pdf: 'application/pdf',
   png: 'image/png',
@@ -200,7 +200,7 @@ async function toPdf(m: Model) {
   const room = (need: number) => { if (y - need < 62) { page = pdf.addPage([W, H]); y = H - 50; return true; } return false; };
 
   page.drawRectangle({ x: 0, y: y + 10, width: W, height: 120, color: green });
-  page.drawText('Profit', { x: X, y: H - 42, size: 13, font: bold, color: gold });
+  page.drawText(latin(bold, 'FinançasPro'), { x: X, y: H - 42, size: 13, font: bold, color: gold });
   page.drawText(latin(bold, m.title), { x: X, y: H - 74, size: 24, font: bold, color: cream });
   page.drawText(fit(font, `${m.subtitle}, ${m.owner}`, 11, W - 2 * X), { x: X, y: H - 96, size: 11, font, color: cream });
 
@@ -270,7 +270,7 @@ async function toPng(m: Model) {
   const img = new ImageResponse(
     h('div', { style: { display: 'flex', flexDirection: 'column', width: '100%', height: '100%', background: '#faf5ea' } },
       h('div', { style: { display: 'flex', flexDirection: 'column', background: '#0d3b2c', color: '#faf5ea', padding: '48px 60px' } },
-        h('div', { style: { display: 'flex', fontSize: 28, color: '#e8b24a' } }, 'Profit'),
+        h('div', { style: { display: 'flex', fontSize: 28, color: '#e8b24a' } }, 'FinançasPro'),
         h('div', { style: { display: 'flex', fontSize: 58 } }, m.title),
         h('div', { style: { display: 'flex', fontSize: 28 } }, `${m.subtitle}, ${m.owner}`)),
       h('div', { style: { display: 'flex', padding: '34px 60px 18px' } },

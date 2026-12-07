@@ -8,10 +8,10 @@ const text = Figtree({ subsets: ['latin'], variable: '--font-text' });
 const quote = Newsreader({ subsets: ['latin'], style: 'italic', variable: '--font-quote' });
 
 export const metadata: Metadata = {
-  title: 'Profit',
+  title: 'FinançasPro',
   description: 'Fale o que pagou ou recebeu e veja seu dinheiro organizado.',
-  applicationName: 'Profit',
-  appleWebApp: { capable: true, title: 'Profit', statusBarStyle: 'black-translucent' },
+  applicationName: 'FinançasPro',
+  appleWebApp: { capable: true, title: 'FinançasPro', statusBarStyle: 'black-translucent' },
   icons: { icon: '/icons/icon-192.png', apple: '/icons/apple-touch-icon.png' },
 };
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', interactiveWidget: 'resizes-content', themeColor: '#0d3b2c' };

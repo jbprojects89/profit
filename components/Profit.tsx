@@ -238,18 +238,18 @@ function Profile({ state, run, motion: [motionOn, setMotion], onMenu }: Common) 
       <header className="hello"><MenuButton onMenu={onMenu} /><span className="avatar">{u.name[0].toUpperCase()}</span><div><small>Sua conta</small><b>{u.name}</b></div></header>
       <Install />
       <section className="tip wa">
-        <h2>Profit no WhatsApp</h2>
+        <h2>FinançasPro no WhatsApp</h2>
         {u.whatsapp ? (
           <><p>Conectado a +{u.whatsapp}. Mande “menu” para começar.</p>
             <button onClick={() => run(() => api('/api/settings', json('POST', { action: 'desvincular-whatsapp' })))}>Desconectar</button></>
         ) : !state.whatsappReady ? (
-          <p>O número do Profit ainda não foi configurado neste servidor. Os passos estão no README do projeto.</p>
+          <p>O número do FinançasPro ainda não foi configurado neste servidor. Os passos estão no README do projeto.</p>
         ) : link ? (
-          <><p>Envie <b>vincular {link.code}</b> {state.whatsappPersonal ? 'na sua conversa com você mesmo no WhatsApp' : 'para o número do Profit'} em até 10 minutos.</p>
+          <><p>Envie <b>vincular {link.code}</b> {state.whatsappPersonal ? 'na sua conversa com você mesmo no WhatsApp' : 'para o número do FinançasPro'} em até 10 minutos.</p>
             {link.link && <a className="btn primary" href={link.link} target="_blank" rel="noreferrer">Abrir no WhatsApp</a>}</>
         ) : (
           <><p>{state.whatsappPersonal
-            ? 'Por enquanto, o WhatsApp do Profit atende só o dono do número conectado. Você pode usar o assistente aqui no app. Se o número for seu, conecte.'
+            ? 'Por enquanto, o WhatsApp do FinançasPro atende só o dono do número conectado. Você pode usar o assistente aqui no app. Se o número for seu, conecte.'
             : 'Registre, pergunte e receba extratos pela conversa.'}</p>
             <button className="primary" onClick={() => run(async () => setLink(await api('/api/settings', json('POST', { action: 'codigo-whatsapp' }))))}>{state.whatsappPersonal ? 'O número é meu' : 'Conectar WhatsApp'}</button></>
         )}

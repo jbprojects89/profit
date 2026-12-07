@@ -29,7 +29,7 @@ export default function Install() {
     <section className="card install">
       <img src="/icons/icon-192.png" alt="" width={52} height={52} />
       <div>
-        <b>Profit no celular</b>
+        <b>FinançasPro no celular</b>
         {where === 'pronto' && <small>Ícone na tela inicial e tela cheia, como um aplicativo.</small>}
         {where === 'iphone' && <small>No Safari, toque em Compartilhar (o quadrado com a seta) e depois em Adicionar à Tela de Início.</small>}
         {where === 'outro' && <small>No menu do navegador, toque em Instalar app ou Adicionar à tela inicial. No iPhone, use o Safari.</small>}

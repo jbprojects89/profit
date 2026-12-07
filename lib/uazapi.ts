@@ -27,7 +27,7 @@ export type UazapiMessage = {
   messageType?: string; text?: string; buttonOrListid?: string; track_source?: string;
 };
 
-/** Marca o que o Profit envia, para nunca responder a si mesmo. */
+/** Marca o que o FinançasPro envia, para nunca responder a si mesmo. */
 const TRACK = 'profit';
 const digits = (jid?: string) => jid?.match(/^(\d{8,15})(?::\d+)?@s\.whatsapp\.net$/)?.[1];
 
@@ -40,7 +40,7 @@ function selfChat(m: UazapiMessage, owner: string) {
   return Boolean(owner) && digits(m.chatid) === owner;
 }
 
-/** Grupos, canais, status e as respostas do próprio Profit ficam sempre de fora. */
+/** Grupos, canais, status e as respostas do próprio FinançasPro ficam sempre de fora. */
 export function toInbound(m: UazapiMessage, owner = ''): Inbound | null {
   if (m.wasSentByApi || m.track_source === TRACK || m.isGroup || !/@(s\.whatsapp\.net|lid)$/.test(m.chatid ?? '')) return null;
   if (openToAll() ? m.fromMe : !selfChat(m, owner)) return null;

@@ -2,7 +2,7 @@
 
 # Profit
 
-Assistente financeiro pessoal em português, pelo app e pelo WhatsApp. Next.js (App Router), React, TypeScript, Postgres. Textos da interface, comentários e documentação em português do Brasil.
+Assistente financeiro pessoal em português, pelo app e pelo WhatsApp. O nome visível para o usuário é **FinançasPro** (desde 07/12/2026); o repositório e o código continuam como `profit`. Logo gerado por `node scripts/icons.ts`. Next.js (App Router), React, TypeScript, Postgres. Textos da interface, comentários e documentação em português do Brasil.
 
 **Este arquivo tem no máximo 200 linhas.** Guarde aqui regras e o que não dá para descobrir lendo o código. Assunto longo vai para outro arquivo, citado em "Onde está cada coisa".
 

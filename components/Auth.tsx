@@ -31,7 +31,7 @@ export default function Auth({ whatsapp }: { whatsapp: string }) {
       <Parallax className="pitch">
         <img className="photo" src="/img/entrada.jpg" alt="" width={1000} height={1250} />
         <i className="orb a" /><i className="orb b" /><i className="ring" />
-        <p className="brand">Profit</p>
+        <p className="brand">FinançasPro</p>
         <h1>Fale o que pagou. O resto fica em ordem.</h1>
         <div className="scene" aria-hidden="true">
           <p className="bubble one">Paguei 85 no Pix para a padaria</p>

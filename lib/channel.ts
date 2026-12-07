@@ -29,19 +29,19 @@ export async function receiveFrom(ch: Channel, m: Inbound) {
   if (code) {
     if (!(await allowAttempt(`wa:${m.from}`))) return;
     return send(ch, m.from, null, (await link(code, m.from))
-      ? { text: 'Pronto, este número está vinculado ao Profit. Mande um lançamento ou abra o menu.', options: [OPEN_MENU] }
+      ? { text: 'Pronto, este número está vinculado ao FinançasPro. Mande um lançamento ou abra o menu.', options: [OPEN_MENU] }
       : { text: 'Código inválido ou vencido. Gere outro no app, em Perfil.' });
   }
 
   let userId = await findUser(m.from);
   if (!userId) {
-    if (!ch.signup) return send(ch, m.from, null, { text: 'Este número ainda não está vinculado. No app Profit, abra Perfil e toque em Conectar WhatsApp.' });
+    if (!ch.signup) return send(ch, m.from, null, { text: 'Este número ainda não está vinculado. No app FinançasPro, abra Perfil e toque em Conectar WhatsApp.' });
     const name = m.name?.trim().slice(0, 80) || 'Cliente';
     const [created] = await system((q) => q(
       'insert into users (name, whatsapp_phone) values ($1,$2) on conflict (whatsapp_phone) do nothing returning id', [name, m.from]));
     userId = created?.id ?? await findUser(m.from);
     if (created) await ch.text(m.from, [
-      `Olá, ${name.split(' ')[0]}. Sou o Profit, seu assistente financeiro, e criei uma conta para este número.`,
+      `Olá, ${name.split(' ')[0]}. Sou o FinançasPro, seu assistente financeiro, e criei uma conta para este número.`,
       'Guardo aqui os lançamentos e arquivos que você me mandar. Áudios e comprovantes são lidos por IA externa. Se algo sair errado, escreva "desfazer". Para ver no navegador, escreva "abrir o app".',
       'Já tem conta com e-mail? No app, abra Perfil, toque em Conectar WhatsApp e me mande o código.',
     ].join('\n'));

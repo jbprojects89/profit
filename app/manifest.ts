@@ -4,8 +4,8 @@ import type { MetadataRoute } from 'next';
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: '/',
-    name: 'Profit',
-    short_name: 'Profit',
+    name: 'FinançasPro',
+    short_name: 'FinançasPro',
     description: 'Fale o que pagou ou recebeu e veja seu dinheiro organizado.',
     lang: 'pt-BR',
     start_url: '/',
