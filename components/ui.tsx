@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { money, shortDate } from '../lib/format.ts';
 import type { Transaction } from '../lib/types.ts';
 
@@ -42,6 +42,20 @@ export function useMotion() {
   }] as const;
 }
 
+/** Esconder valores, como o "olho" dos apps de banco. Fica salvo neste aparelho. */
+export const Hidden = createContext(false);
+export function useHidden() {
+  const [on, set] = useState(false);
+  useEffect(() => { try { set(localStorage.getItem('profit-oculto') === 'on'); } catch { /* sem armazenamento */ } }, []);
+  return [on, (v: boolean) => {
+    set(v);
+    try { if (v) localStorage.setItem('profit-oculto', 'on'); else localStorage.removeItem('profit-oculto'); } catch { /* vale até fechar */ }
+  }] as const;
+}
+const Masked = () => <><span aria-hidden="true">R$ ••••</span><span className="sr">Valor oculto</span></>;
+/** Valor que some quando o usuário esconde os saldos. */
+export const Money = ({ cents }: { cents: number }) => (useContext(Hidden) ? <Masked /> : <>{money(cents)}</>);
+
 const PATHS: Record<string, string> = {
   inicio: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
   contas: 'M3 6h18v13H3zM3 10h18M7 15h4',
@@ -63,6 +77,11 @@ const PATHS: Record<string, string> = {
   menu: 'M4 7h16M4 12h16M4 17h11',
   planilha: 'M4 4h16v16H4zM4 9h16M4 14h16M10 4v16',
   sair: 'M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10',
+  extrato: 'M4 5h16v15H4zM4 10h16M8 3v4M16 3v4M8 14h3M8 17h6',
+  busca: 'M11 18a7 7 0 100-14 7 7 0 000 14zM16 16l4 4',
+  olho: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z',
+  oculto: 'M3 3l18 18M10.6 5.1A10 10 0 0112 5c6 0 10 7 10 7a17 17 0 01-3.2 3.9M6.6 6.6C3.8 8.4 2 12 2 12s4 7 10 7a9.7 9.7 0 005.4-1.6M9.9 9.9a3 3 0 004.2 4.2',
+  anexo: 'M12 16V4M7 9l5-5 5 5M5 20h14',
 };
 export const Icon = ({ name }: { name: keyof typeof PATHS | string }) => (
   <svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d={PATHS[name]} /></svg>
@@ -70,6 +89,7 @@ export const Icon = ({ name }: { name: keyof typeof PATHS | string }) => (
 
 /** Conta do valor anterior até o novo. Leitores de tela recebem só o valor final. */
 export function Count({ cents }: { cents: number }) {
+  const hidden = useContext(Hidden);
   const [shown, setShown] = useState(cents);
   const from = useRef(0);
   useEffect(() => {
@@ -88,6 +108,7 @@ export function Count({ cents }: { cents: number }) {
     const end = setTimeout(() => setShown(cents), 900);
     return () => { cancelAnimationFrame(id); clearTimeout(end); };
   }, [cents]);
+  if (hidden) return <Masked />;
   return <><span aria-hidden="true">{money(shown)}</span><span className="sr">{money(cents)}</span></>;
 }
 

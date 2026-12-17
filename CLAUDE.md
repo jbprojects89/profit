@@ -33,6 +33,7 @@ Servidores em `.claude/launch.json`: `profit` (3000), `profit-teste` (3100, banc
 - `lib/ai.ts`: leitura de áudio e comprovante. `lib/spoken.ts`: fala para texto, com valor por extenso. `components/recorder.ts`, `dictation.ts` e `shrink.ts`: gravação, ditado e redução de fotos. Gravar e ditar ao mesmo tempo deixa o ditado mudo; não junte os dois.
 - `lib/channel.ts`: regras do WhatsApp (cadastro automático, vínculo, link de acesso). `lib/uazapi.ts` e `lib/whatsapp.ts` (Meta) só traduzem cada API.
 - `lib/notices.ts`: avisos automáticos. `app/api/avisos` e `vercel.json`: agendamento diário.
+- `lib/months.ts` e `components/Months.tsx`: aba Extrato, tudo separado por mês (lançamentos por dia, contas pelo vencimento, comprovantes pelo mês do lançamento ligado; solto, pelo dia do envio). Deslizar troca de mês. `app/api/transactions/[id]/anexo`: anexa ou troca o comprovante de um lançamento, sem IA.
 - `lib/finance.ts`: lançamentos, trilha e saldos. `lib/documents.ts`: PDF, imagem e planilha. `lib/report.ts`: contas por período, iguais na tela e nos documentos. `lib/xlsx.ts`: gera a planilha com abas, formatos, fórmulas e gráficos. `lib/workbook.ts`: as abas da planilha completa (sempre todo o histórico). Confira mudanças nela abrindo no Excel, que existe nesta máquina.
 - Documentos: o PDF explica em frases; a planilha só traz dados, e toda planilha leva o histórico completo depois da aba do documento. As abas somam a partir de "Lançamentos" com fórmulas e guardam o valor já calculado.
 - `components/Chart.tsx`: gráfico de linha com toque, mouse e teclado. `touch-action: pan-y` deixa a tela rolar na vertical.
@@ -64,6 +65,7 @@ Servidores em `.claude/launch.json`: `profit` (3000), `profit-teste` (3100, banc
 ## Interface
 
 - Celular primeiro. Cores vêm das variáveis em `:root`.
+- Menu de baixo: Início, Extrato, Assistente, Contas, Análises. O Perfil abre pelo avatar no Início e pelo menu lateral. O olho no Início esconde os saldos (`Hidden`, `Money` e `Count` em `components/ui.tsx`), salvo no aparelho.
 - `.shell` fica presa à janela com `position: fixed`. Só `.screen`, `.log` e as folhas rolam. Não volte a usar `100dvh` nela.
 - Nada flutua sobre o conteúdo a partir do menu inferior. A entrada (`components/Auth.tsx`) cabe em uma tela.
 - Ao mexer no layout, confira 280×653, 320×480, 320×568, 360×640, 375×667, 412×915, 568×320, e larguras 768 e 1280: sem rolagem lateral, sem botão cortado, menu visível.

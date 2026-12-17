@@ -5,15 +5,19 @@ import type { AppState, Kind, Transaction } from '../lib/types.ts';
 import Chat from './Chat.tsx';
 import Insights from './Insights.tsx';
 import Install from './Install.tsx';
+import Months from './Months.tsx';
 import { Detail, NewEntry } from './Sheets.tsx';
-import { api, Count, Icon, json, Parallax, Row, Screen, systemCalm, useMotion, type Run } from './ui.tsx';
+import { api, Count, Hidden, Icon, json, Money, Parallax, Row, Screen, systemCalm, useHidden, useMotion, type Run } from './ui.tsx';
 
-type Tab = 'inicio' | 'contas' | 'chat' | 'analises' | 'perfil';
-const TABS: [Tab, string][] = [['inicio', 'Início'], ['contas', 'Contas'], ['chat', 'Assistente'], ['analises', 'Análises'], ['perfil', 'Perfil']];
+type Tab = 'inicio' | 'extrato' | 'contas' | 'chat' | 'analises' | 'perfil';
+const TABS: [Tab, string][] = [['inicio', 'Início'], ['extrato', 'Extrato'], ['chat', 'Assistente'], ['contas', 'Contas'], ['analises', 'Análises'], ['perfil', 'Perfil']];
+/** O menu de baixo leva as cinco seções do dia a dia; o Perfil abre pelo avatar ou pelo menu lateral, como nos apps de banco. */
+const BOTTOM = TABS.filter(([id]) => id !== 'perfil');
 const WEEK = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 
 export default function Profit() {
   const motion = useMotion();
+  const [hidden, setHidden] = useHidden();
   const [state, setState] = useState<AppState | null>(null);
   const [error, setError] = useState('');
   const [tab, setTab] = useState<Tab>('inicio');
@@ -45,12 +49,13 @@ export default function Profit() {
 
   if (!state) return <main className="loading">{error || 'Carregando seu dinheiro…'}</main>;
   const onMenu = () => setMenu(true);
-  const common = { state, run, onOpen: setOpen, onNew: setEntry, go: setTab, motion, onMenu };
+  const common = { state, run, onOpen: setOpen, onNew: setEntry, go: setTab, motion, onMenu, hidden, setHidden };
 
   return (
+    <Hidden.Provider value={hidden}>
     <div className="shell" data-tab={tab}>
       <nav className="nav" aria-label="Principal">
-        {TABS.map(([id, label]) => (
+        {BOTTOM.map(([id, label]) => (
           <button key={id} aria-current={tab === id ? 'page' : undefined} className={id === 'chat' ? 'center' : ''} onClick={() => setTab(id)}>
             <span><Icon name={id} /></span>{label}
           </button>
@@ -59,6 +64,7 @@ export default function Profit() {
       {error && <p className="toast" role="alert">{error} <button className="link" onClick={() => setError('')}>Fechar</button></p>}
       <div className="stage">
         {(tab === 'inicio' || tab === 'chat') && <Home {...common} />}
+        {tab === 'extrato' && <Months state={state} onOpen={setOpen} onMenu={onMenu} go={setTab} />}
         {tab === 'contas' && <Bills {...common} />}
         {tab === 'analises' && <Insights state={state} onMenu={onMenu} />}
         {tab === 'perfil' && <Profile {...common} />}
@@ -68,12 +74,13 @@ export default function Profit() {
       {open && <Detail t={open} today={state.summary.today} run={run} onClose={() => setOpen(null)} />}
       {menu && <Drawer state={state} tab={tab} go={(t) => { setTab(t); }} onClose={() => setMenu(false)} />}
     </div>
+    </Hidden.Provider>
   );
 }
 
 type Common = {
   state: AppState; run: Run; onOpen: (t: Transaction) => void; onNew: (k: Kind) => void; go: (t: Tab) => void;
-  motion: ReturnType<typeof useMotion>; onMenu: () => void;
+  motion: ReturnType<typeof useMotion>; onMenu: () => void; hidden: boolean; setHidden: (v: boolean) => void;
 };
 
 const MenuButton = ({ onMenu }: { onMenu: () => void }) => (
@@ -99,7 +106,7 @@ function Drawer({ state, tab, go, onClose }: { state: AppState; tab: Tab; go: (t
       <div className="drawer-in">
         <header>
           <span className="avatar">{u.name[0].toUpperCase()}</span>
-          <div><b>{u.name}</b><small>Saldo atual {money(state.summary.balance)}</small></div>
+          <div><b>{u.name}</b><small>Saldo atual <Money cents={state.summary.balance} /></small></div>
           <button className="round" aria-label="Fechar menu" onClick={() => close()}><Icon name="fechar" /></button>
         </header>
         <nav aria-label="Seções">
@@ -114,6 +121,7 @@ function Drawer({ state, tab, go, onClose }: { state: AppState; tab: Tab; go: (t
           <a href="/api/documents?kind=relatorio&format=xlsx&ref=" download onClick={() => close()}><Icon name="planilha" /><span>Planilha completa<small>Todo o histórico, para o Excel</small></span></a>
           <a href="/api/documents?kind=relatorio&format=pdf&ref=" download onClick={() => close()}><Icon name="doc" /><span>Relatório completo<small>Todo o histórico explicado, em PDF</small></span></a>
           <a href={`/api/documents?kind=extrato&format=pdf&ref=${month}`} download onClick={() => close()}><Icon name="doc" /><span>Extrato do mês<small>PDF</small></span></a>
+          <button onClick={() => { go('extrato'); close(); }}><Icon name="extrato" /><span>Comprovantes por mês<small>Tudo separado mês a mês</small></span></button>
         </nav>
         <button className="drawer-out" onClick={async () => { await fetch('/api/auth/sair', { method: 'POST' }); location.reload(); }}><Icon name="sair" />Sair da conta</button>
       </div>
@@ -121,7 +129,7 @@ function Drawer({ state, tab, go, onClose }: { state: AppState; tab: Tab; go: (t
   );
 }
 
-function Home({ state, onOpen, onNew, go, onMenu }: Common) {
+function Home({ state, onOpen, onNew, go, onMenu, hidden, setHidden }: Common) {
   const { summary: s, transactions } = state;
   const [limit, setLimit] = useState(6);
   const done = transactions.filter((t) => t.kind === 'entrada' || t.kind === 'saida');
@@ -138,16 +146,17 @@ function Home({ state, onOpen, onNew, go, onMenu }: Common) {
     <Screen>
       <header className="hello">
         <MenuButton onMenu={onMenu} />
-        <span className="avatar">{state.user.name[0].toUpperCase()}</span>
+        <button className="avatar" aria-label="Abrir perfil" onClick={() => go('perfil')}>{state.user.name[0].toUpperCase()}</button>
         <div><small>Que bom te ver</small><b>{state.user.name}</b></div>
+        <button className="round eye" aria-pressed={hidden} aria-label={hidden ? 'Mostrar valores' : 'Esconder valores'} onClick={() => setHidden(!hidden)}><Icon name={hidden ? 'oculto' : 'olho'} /></button>
       </header>
       <Parallax className="balance">
         <i className="orb a" /><i className="orb b" /><i className="ring" />
         <div className="balance-in">
           <span className="label">Saldo atual</span>
-          <span className="pill gold">{s.monthIn >= s.monthOut ? '+' : '−'}{money(Math.abs(s.monthIn - s.monthOut))} no mês</span>
+          <span className="pill gold">{hidden ? <Money cents={0} /> : `${s.monthIn >= s.monthOut ? '+' : '−'}${money(Math.abs(s.monthIn - s.monthOut))}`} no mês</span>
           <strong className="hero"><Count cents={s.balance} /></strong>
-          <p>Projetado: <b>{money(s.projected)}</b></p>
+          <p>Projetado: <b><Money cents={s.projected} /></b></p>
           <div className="balance-actions">
             <button className="primary" onClick={() => onNew('entrada')}><Icon name="mais" />Recebi</button>
             <button onClick={() => onNew('saida')}><Icon name="sai" />Paguei</button>
@@ -158,7 +167,7 @@ function Home({ state, onOpen, onNew, go, onMenu }: Common) {
         <button onClick={() => onNew('a_pagar')}><span><Icon name="sai" /></span>A pagar</button>
         <button onClick={() => onNew('a_receber')}><span><Icon name="entra" /></span>A receber</button>
         <button onClick={() => go('chat')} className="hot"><span><Icon name="chat" /></span>Assistente</button>
-        <a href={`/api/documents?kind=extrato&format=pdf&ref=${s.today.slice(0, 7)}`} download><span><Icon name="doc" /></span>Extrato</a>
+        <button onClick={() => go('extrato')}><span><Icon name="extrato" /></span>Extrato</button>
       </div>
       <section className="card week">
         <span className="label">Gastos do mês</span>
@@ -174,7 +183,7 @@ function Home({ state, onOpen, onNew, go, onMenu }: Common) {
         </div>
         <p className="note">{shown ? `${shortDate(shown.date, s.today)}: ${money(shown.value)}${shown === top ? ', o dia de maior gasto na semana' : ''}` : 'Sem gastos nos últimos 7 dias.'}</p>
       </section>
-      <header className="title"><h2>Atividade recente</h2>{done.length > limit && <button className="link" onClick={() => setLimit(limit + 30)}>Ver mais</button>}</header>
+      <header className="title"><h2>Atividade recente</h2>{done.length > limit ? <button className="link" onClick={() => setLimit(limit + 30)}>Ver mais</button> : done.length > 0 && <button className="link" onClick={() => go('extrato')}>Ver extrato</button>}</header>
       {done.length
         ? <ul className="card list">{done.slice(0, limit).map((t, i) => <Row key={t.id} t={t} i={i} today={s.today} onOpen={onOpen} />)}</ul>
         : <p className="card note">Toque em “Paguei” ou fale com o assistente para registrar o primeiro.</p>}

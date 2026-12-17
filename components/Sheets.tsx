@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { money, parseBRL, shortDate } from '../lib/format.ts';
 import { CATEGORIES, KINDS, METHODS, STATUS, type Kind, type Transaction } from '../lib/types.ts';
 import { api, Badge, Icon, json, nameOf, Sheet, type Run } from './ui.tsx';
+import { shrink } from './shrink.ts';
 
 const KIND_LABEL: Record<Kind, string> = { saida: 'Paguei', entrada: 'Recebi', a_pagar: 'Tenho a pagar', a_receber: 'Tenho a receber' };
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0', 'apagar'];
@@ -57,7 +58,7 @@ export function NewEntry({ kind: initial, today, run, onClose }: { kind: Kind; t
 }
 
 type TrailEvent = { id: string; type: string; source: string; text: string | null; before: Transaction | null; after: Transaction | null; at: string };
-const EVENT: Record<string, string> = { criado: 'Registrado', quitado: 'Baixa feita', editado: 'Editado', reaberto: 'Baixa desfeita', excluido: 'Excluído' };
+const EVENT: Record<string, string> = { anexado: 'Comprovante anexado', criado: 'Registrado', quitado: 'Baixa feita', editado: 'Editado', reaberto: 'Baixa desfeita', excluido: 'Excluído' };
 const SOURCE: Record<string, string> = { texto: 'por texto', audio: 'por áudio', whatsapp: 'pelo WhatsApp', app: 'pelo app' };
 
 export function Detail({ t, today, run, onClose }: { t: Transaction; today: string; run: Run; onClose: () => void }) {
@@ -65,6 +66,7 @@ export function Detail({ t, today, run, onClose }: { t: Transaction; today: stri
   const [problem, setProblem] = useState('');
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [sending, setSending] = useState(false);
   const open = t.kind === 'a_pagar' || t.kind === 'a_receber';
   useEffect(() => { api(`/api/transactions/${t.id}`).then(setTrail, (e) => setProblem(e.message)); }, [t.id]);
 
@@ -91,7 +93,20 @@ export function Detail({ t, today, run, onClose }: { t: Transaction; today: stri
       <div className="detail-actions">
         {open && <button className="primary" onClick={() => act(() => api(`/api/transactions/${t.id}`, json('PATCH', { action: 'quitar' })))}>{t.kind === 'a_pagar' ? 'Marcar como pago' : 'Marcar como recebido'}</button>}
         <a className="btn" href={`/api/documents?kind=lancamento&format=pdf&ref=${t.id}`} download>Registro em PDF</a>
-        {t.attachmentId && <a className="btn" href={`/api/attachments/${t.attachmentId}`} target="_blank" rel="noreferrer">Ver anexo</a>}
+        {t.attachmentId && <a className="btn" href={`/api/attachments/${t.attachmentId}`} target="_blank" rel="noreferrer">Ver comprovante</a>}
+        <label className="btn attach">
+          <Icon name="anexo" />{sending ? 'Enviando…' : t.attachmentId ? 'Trocar comprovante' : 'Anexar comprovante'}
+          <input type="file" hidden accept="image/jpeg,image/png,image/webp,application/pdf" disabled={sending} onChange={async (e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (!file) return;
+            setSending(true);
+            const form = new FormData();
+            form.set('file', await shrink(file));
+            await act(() => api(`/api/transactions/${t.id}/anexo`, { method: 'POST', body: form }));
+            setSending(false);
+          }} />
+        </label>
         <button aria-expanded={editing} onClick={() => setEditing(!editing)}>Editar</button>
       </div>
       {problem && <p className="error" role="alert">{problem}</p>}

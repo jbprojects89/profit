@@ -72,6 +72,14 @@ export type Transaction = {
   attachmentId: string | null;
 };
 
+/** Comprovante guardado (foto ou PDF; áudios ficam de fora). */
+export type FileItem = {
+  id: string; name: string; mime: string; createdAt: string;
+  transactionId: string | null;
+  /** AAAA-MM em que ele aparece no Extrato. */
+  month: string;
+};
+
 export type Signal = { tone: 'atencao' | 'positivo'; text: string };
 
 export type Summary = {
@@ -115,5 +123,6 @@ export type AppState = {
   notices: NoticePrefs | null;
   summary: Summary;
   transactions: Transaction[];
+  files: FileItem[];
   messages: ChatMessage[];
 };

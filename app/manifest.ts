@@ -21,6 +21,7 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
     shortcuts: [
       { name: 'Assistente', short_name: 'Assistente', url: '/?aba=chat', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
+      { name: 'Extrato por mês', short_name: 'Extrato', url: '/?aba=extrato', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
       { name: 'Contas', short_name: 'Contas', url: '/?aba=contas', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
     ],
   };

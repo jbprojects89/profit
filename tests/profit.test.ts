@@ -555,3 +555,40 @@ test('IA pelo Gemini: com GEMINI_API_KEY, áudio e comprovante vão para o Googl
     assert.match((await send(u, 'image/png'))!.text, /não encontrei um valor/);
   } finally { globalThis.fetch = real; delete process.env.GEMINI_API_KEY; }
 });
+
+test('extrato separa lançamentos, contas e comprovantes por mês', async () => {
+  const { archiveMonths, monthView, listFiles, monthOfTx } = await import('../lib/months.ts');
+  const tx = (id: string, kind: string, amountCents: number, factDate: string, dueDate: string | null = null, extra = {}) =>
+    ({ id, kind, status: '', amountCents, counterparty: null, category: 'Outros', paymentMethod: null, factDate, dueDate, attachmentId: null, ...extra }) as any;
+  const all = [
+    tx('a', 'entrada', 100000, '2026-10-05'),
+    tx('b', 'saida', 8550, '2026-12-01', null, { counterparty: 'Padaria Pão Quente', category: 'Alimentação' }),
+    tx('c', 'saida', 2000, '2026-12-01'),
+    tx('d', 'a_pagar', 35000, '2026-12-01', '2027-02-10', { counterparty: 'Enel' }),
+    tx('e', 'a_receber', 60000, '2026-12-02', '2026-12-20'),
+  ];
+  assert.equal(monthOfTx(all[3]), '2027-02');
+  const files = [{ id: 'f', name: 'nota.pdf', mime: 'application/pdf', createdAt: '2026-11-03T12:00:00Z', transactionId: null, month: '2026-11' }];
+  assert.deepEqual(archiveMonths(all, files, '2026-12-17'), ['2026-10', '2026-11', '2026-12', '2027-01', '2027-02']);
+
+  const dec = monthView(all, files, '2026-12');
+  assert.deepEqual([dec.income, dec.spent, dec.result, dec.receivable, dec.payable], [0, 10550, -10550, 60000, 0]);
+  assert.deepEqual(dec.days.map((d) => [d.date, d.items.length, d.net]), [['2026-12-01', 2, -10550]]);
+  assert.deepEqual(dec.bills.map((t) => t.id), ['e']);
+  assert.deepEqual(monthView(all, files, '2026-12', 'tudo', 'padaria').days[0].items.map((t) => t.id), ['b']);
+  assert.deepEqual(monthView(all, files, '2026-12', 'tudo', '85,50').days[0].items.map((t) => t.id), ['b']);
+  assert.equal(monthView(all, files, '2026-12', 'entradas').days.length, 0);
+  assert.deepEqual(monthView(all, files, '2026-11').files.map((f) => f.id), ['f']);
+  assert.equal(monthView(all, files, '2026-11', 'saidas').files.length, 0);
+
+  // Comprovante ligado a um lançamento vai para o mês do lançamento, não o do envio.
+  const u = await newUser('meses@t');
+  await withUser(u, async (q) => {
+    const [a] = await q(`insert into attachments (user_id, mime, name, data) values ($1,'image/png','r.png','\\x00') returning id`, [u]);
+    await q(`insert into attachments (user_id, mime, name, data) values ($1,'audio/ogg','v.ogg','\\x00')`, [u]);
+    const { createTransaction } = await import('../lib/finance.ts');
+    const t = await createTransaction(q, u, { kind: 'saida', amountCents: 500, counterparty: null, category: 'Outros', paymentMethod: null, factDate: '2026-09-15', dueDate: null, attachmentId: a.id }, { source: 'app' });
+    const list = await listFiles(q, u, [t]);
+    assert.deepEqual(list.map((f) => [f.name, f.month, f.transactionId]), [['r.png', '2026-09', t.id]]);
+  });
+});
