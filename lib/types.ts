@@ -113,7 +113,7 @@ export type NoticePrefs = { due: boolean; week: boolean };
 export type AppState = {
   user: { name: string; whatsapp: string | null; openingBalance: number };
   whatsappReady: boolean;
-  /** O número do FinançasPro é pessoal: só o dono dele conversa pelo WhatsApp. */
+  /** O número do Finn Pro é pessoal: só o dono dele conversa pelo WhatsApp. */
   whatsappPersonal: boolean;
   /** Áudio e imagem são lidos por IA neste servidor. */
   ai: boolean;

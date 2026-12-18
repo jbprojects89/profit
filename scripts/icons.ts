@@ -7,7 +7,7 @@ const GREEN = '#0d3b2c', DEEP = '#0a2f23', GOLD = '#e8b24a', CREAM = '#f6f0e3';
 const box = (style: object) => h('div', { style: { position: 'absolute', display: 'flex', ...style } });
 
 /** `safe`: fração ocupada pelo desenho. Ícone "maskable" é recortado pelo sistema e precisa de folga.
- * Logo do FinançasPro: um "F" dourado cujos braços terminam em três barras crescentes, de gráfico. */
+ * Logo do Finn Pro: um "F" dourado cujos braços terminam em três barras crescentes, de gráfico. */
 function mark(size: number, safe: number, round: boolean) {
   const s = size * safe, r = s * 0.045;
   return h('div', { style: {
