@@ -333,6 +333,7 @@ async function register(c: Ctx, queue: Draft[]): Promise<Reply> {
   // Com anexo, o mesmo comprovante pode ter sido enviado duas vezes.
   const before = c.attachmentId ? await listTransactions(q, userId) : [];
   for (const d of queue) {
+    let stillOpen: Transaction | undefined;
     if (d.candidateId || isTemplate(d)) { left.push(d); continue; }
     const o = { source: d.source ?? origin.source, text: d.originalText };
     if (d.settled && d.direction && !d.candidateRejected) {
@@ -345,6 +346,8 @@ async function register(c: Ctx, queue: Draft[]): Promise<Reply> {
       }
       const maybe = exact[0] ?? open.find((t) => t.amountCents === d.amountCents && (!d.counterparty || !t.counterparty));
       if (maybe && d.amountCents !== null) { left.push({ ...d, candidateId: maybe.id }); continue; }
+      // Mesmo nome, outro valor (juros, desconto, parte do pagamento): registra, mas avisa que a pendência continua.
+      stillOpen = named[0];
     }
     const kind = kindOf(d);
     if (!kind || d.amountCents === null) { left.push(d); continue; }
@@ -357,6 +360,8 @@ async function register(c: Ctx, queue: Draft[]): Promise<Reply> {
     lines.push(`Registrado: ${t.status}, ${describe(t)}${t.paymentMethod ? ` via ${t.paymentMethod}` : ''}${when}.`);
     if (before.some((b) => b.kind === t.kind && b.amountCents === t.amountCents && b.factDate === t.factDate && (!d.counterparty || !b.counterparty || sameParty(d, b))))
       lines.push('Atenção: já havia um lançamento igual a este. Se for repetido, toque em Desfazer.');
+    if (stillOpen)
+      lines.push(`Atenção: ${describe(stillOpen)} continua em aberto${stillOpen.dueDate ? `, para ${shortDate(stillOpen.dueDate, today)}` : ''}. Se for a mesma conta, exclua ou ajuste essa pendência em Contas, para não contar duas vezes.`);
   }
   await writeDrafts(q, userId, left);
   return closing(c, lines, left);

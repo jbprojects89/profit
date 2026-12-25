@@ -78,8 +78,25 @@ export function parseDate(n: string, today: string, past: boolean): string | nul
   return null;
 }
 
+/** Quantidade, e não preço: número pequeno e inteiro colado em um plural ("2 pizzas", "3 camisas"). */
+const QUANTITY = /(?<![\d.,$]\s?)\b(?:[1-9]|1\d|20)\s+(?!(?:reais|contos|pilas|mais|vezes|gas|onibus|tenis|lapis|correios|[dn]?[ao]s|aos)\b)[a-z]{2,}s\b/g;
+const ONE_UNIT = /\b1\s+(?:mes|ano|semana|dia|litro|quilo|kg|caixa|pacote|unidade)\b/g;
+const PRICE_AFTER = new RegExp(String.raw`\bpor\s+((?:r\$\s*)?${NUM}(?:\s*(?:mil|reais|real|contos?|pila))?)(?=\s*(?:$|[.,;!?]|(?:e|n[ao]s?|em|com|d[aeo]s?|para|pra|pro|ao|via|pix)\b))`);
+
+/** Tira da frase os números que não são preço. Se não sobrar nenhum, vale a frase inteira. */
+function priceText(n: string) {
+  const s = n.replace(/\b\d+\s*x\b/g, ' ').replace(/\b\d{1,2}\s*(?:h|horas?)\b/g, ' ')
+    .replace(/\bparcela\s+\d{1,3}(?:\s*(?:de|\/)\s*\d{1,3})?\b/g, ' ');
+  // "iPhone 15 por 4000": o preço vem depois de "por". Em "50 por 2 pizzas", não.
+  const price = s.match(PRICE_AFTER);
+  if (price) return price[1];
+  const left = s.replace(QUANTITY, ' ').replace(ONE_UNIT, ' ');
+  // "Comprei 2 pizzas" não diz o preço: fica sem valor, e o assistente pergunta.
+  return /\d/.test(left) || /\b(?:comprei|vendi)\b/.test(s) ? left : s;
+}
+
 function parseAmount(n: string): number | null {
-  const s = n.replace(/\b\d+\s*x\b/g, ' ').replace(/\b\d{1,2}\s*(?:h|horas?)\b/g, ' ');
+  const s = priceText(n);
   const m =
     s.match(new RegExp(String.raw`r\$\s*(${NUM})(\s*mil\b)?`)) ??
     s.match(new RegExp(String.raw`\b(${NUM})(\s*mil\b)`)) ??
@@ -108,7 +125,7 @@ function direction(n: string): Pick<Draft, 'direction' | 'settled'> {
 
 const NOT_NAMES = new Set(
   ('pagar receber ser conta contas reais real mim hoje ontem amanha agora semana mes dia que vem ' +
-   'ja me um uma o a os as eu ele ela vence vencendo vencer boleto fatura mil').split(' '),
+   'ja me um uma o a os as eu ele ela vence vencendo vencer boleto fatura mil por').split(' '),
 );
 
 function counterparty(text: string): string | null {
@@ -127,7 +144,7 @@ function counterparty(text: string): string | null {
   const subject = t.match(/(?:^|[\s,|])(?:[oa]\s+)?(\p{L}+(?:\s\p{L}+)?)\s+(?:ainda\s+)?(?:me\s+(?:deve|pagou|pagar)|vai\s+me)/iu);
   if (subject && !NOT_NAMES.has(normalize(subject[1]))) return clean(subject[1]);
 
-  const re = /(?<=^|[\s,|])(?:para|pra|pro|ao|à|na|no|da|do|de|com|em)\s+(?:(?:o|a|os|as)\s+)?(?!(?:pagar|receber)(?!\p{L}))(\p{L}[\p{L}'’&-]*(?:\s+(?!(?:para|pra|pro|no|na|com|em|que|vence|me)\s)\p{L}[\p{L}'’&-]*){0,3})/giu;
+  const re = /(?<=^|[\s,|])(?:para|pra|pro|ao|à|na|no|da|do|de|com|em)\s+(?:(?:o|a|os|as)\s+)?(?!(?:pagar|receber)(?!\p{L}))(\p{L}[\p{L}'’&-]*(?:\s+(?!(?:para|pra|pro|por|no|na|com|em|que|vence|me)\s)\p{L}[\p{L}'’&-]*){0,3})/giu;
   // "45 de cabelo para o João": quem recebe vem depois de "para"; "de cabelo" é o motivo.
   const found = [...t.matchAll(re)];
   const to = (m: RegExpMatchArray) => /^(?:para|pra|pro|ao)\s/i.test(m[0]);
@@ -136,7 +153,7 @@ function counterparty(text: string): string | null {
     if (name) return name;
   }
   // "Paguei o João", "paguei a padaria": sem preposição, o nome vem logo depois do artigo.
-  const object = t.match(/(?:^|[\s,|])paguei\s+(?:[oa]s?)\s+(\p{L}[\p{L}'’&-]*(?:\s+(?!(?:para|pra|pro|no|na|com|em|que|e)\s)\p{L}[\p{L}'’&-]*){0,2})/iu);
+  const object = t.match(/(?:^|[\s,|])paguei\s+(?:[oa]s?)\s+(\p{L}[\p{L}'’&-]*(?:\s+(?!(?:para|pra|pro|por|no|na|com|em|que|e)\s)\p{L}[\p{L}'’&-]*){0,2})/iu);
   return object ? clean(object[1]) : null;
 }
 
@@ -224,6 +241,8 @@ function byAmount(part: string): string[] {
     const before = text.slice(start, m.index);
     // Só corta depois de um valor e com uma palavra de ligação; "paguei 45" sozinho não se divide.
     if (!/\d/.test(before) || !/(?:,|\be\b|\bmais\b)/i.test(m[0])) continue;
+    // "2 pizzas e 3 sucos por 80" é uma compra só: o preço está no fim.
+    if (parseAmount(normalize(before)) === null && /\bpor\s+(?:r\$\s*)?\d/i.test(text.slice(m.index))) continue;
     pieces.push(before);
     start = m.index + m[0].length;
   }

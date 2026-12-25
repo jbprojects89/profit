@@ -592,3 +592,43 @@ test('extrato separa lançamentos, contas e comprovantes por mês', async () => 
     assert.deepEqual(list.map((f) => [f.name, f.month, f.transactionId]), [['r.png', '2026-09', t.id]]);
   });
 });
+
+test('quantidade não vira valor: o preço é o número certo da frase', () => {
+  const value = (s: string) => parseLocal(s, T).movements.map((m) => m.amountCents);
+  const cases: [string, (number | null)[]][] = [
+    ['paguei 2 pizzas por 80', [8000]], ['comprei 3 camisas por 150', [15000]], ['vendi 3 bolos 45', [4500]],
+    ['paguei o iPhone 15 por 4000', [400000]], ['paguei a parcela 3 de 10 do carro 500', [50000]],
+    ['paguei 1 mês de academia 90', [9000]], ['comprei 2 pizzas e 3 sucos por 80', [8000]],
+    ['comprei 2 pizzas por 1,5 mil', [150000]], ['comprei duas pizzas por oitenta', [8000]],
+    // O valor vem antes, e o "por" fala do que foi comprado.
+    ['paguei 50 por 2 pizzas', [5000]], ['paguei 90 por 1 pizza', [9000]], ['paguei 100 por 3 dias de hotel', [10000]],
+    // Número pequeno que é mesmo o preço.
+    ['paguei 5 ônibus', [500]], ['paguei 15 gás', [1500]], ['paguei 12 nas compras', [1200]], ['gastei 20 compras', [2000]],
+    ['paguei 99 de uber', [9900]], ['paguei 45 de cabelo e 10 de internet', [4500, 1000]],
+    // Sem preço, o assistente pergunta em vez de gravar R$ 2,00.
+    ['comprei 2 pizzas', [null]],
+  ];
+  for (const [text, want] of cases) assert.deepEqual(value(text), want, text);
+  assert.equal(parseMovement('comprei 2kg de carne por 70', T).counterparty, 'Carne');
+});
+
+test('conta paga com outro valor avisa que a pendência continua', async () => {
+  const u = await newUser('outro-valor@x.com');
+  await say(u, 'tenho 120 de luz para pagar dia 28');
+  assert.match((await say(u, 'paguei 125 de luz'))!, /continua em aberto/);
+  assert.equal((await all(u)).length, 2);
+  await say(u, 'desfazer');
+  assert.doesNotMatch((await say(u, 'paguei 120 de luz'))!, /continua em aberto/);
+  assert.deepEqual((await all(u)).map((t) => t.kind), ['saida']);
+});
+
+test('lançamento já pago ou recebido não aceita data futura', async () => {
+  const { readInput } = await import('../lib/input.ts');
+  const today = todayISO();
+  const body = (kind: string, factDate: string, dueDate: string | null = null) =>
+    readInput({ kind, category: 'Outros', amountCents: 100, factDate, dueDate });
+  assert.equal(typeof body('saida', addDays(today, 1)), 'string');
+  assert.equal(typeof body('entrada', addDays(today, 1)), 'string');
+  assert.equal(typeof body('saida', today), 'object');
+  assert.equal(typeof body('a_pagar', today, addDays(today, 30)), 'object');
+});
