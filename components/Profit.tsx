@@ -29,6 +29,7 @@ export default function Profit() {
   const [entry, setEntry] = useState<Kind | null>(null);
   const [open, setOpen] = useState<Transaction | null>(null);
   const [menu, setMenu] = useState(false);
+  const talk = useRef(() => {});
 
   const refresh = useCallback(async () => {
     try { setState(await api('/api/state')); } catch (e) { setError((e as Error).message); }
@@ -49,7 +50,8 @@ export default function Profit() {
 
   if (!state) return <main className="loading">{error || 'Carregando seu dinheiro…'}</main>;
   const onMenu = () => setMenu(true);
-  const common = { state, run, onOpen: setOpen, onNew: setEntry, go: setTab, motion, onMenu, hidden, setHidden };
+  const onTalk = () => { setTab('chat'); talk.current(); };
+  const common = { state, run, onOpen: setOpen, onNew: setEntry, go: setTab, motion, onMenu, onTalk, hidden, setHidden };
 
   return (
     <Hidden.Provider value={hidden}>
@@ -69,7 +71,7 @@ export default function Profit() {
         {tab === 'analises' && <Insights state={state} onMenu={onMenu} />}
         {tab === 'perfil' && <Profile {...common} />}
       </div>
-      <Chat state={state} run={run} visible={tab === 'chat'} onMenu={onMenu} />
+      <Chat state={state} run={run} visible={tab === 'chat'} onMenu={onMenu} talk={talk} />
       {entry && <NewEntry kind={entry} today={state.summary.today} run={run} onClose={() => setEntry(null)} />}
       {open && <Detail t={open} today={state.summary.today} run={run} onClose={() => setOpen(null)} />}
       {menu && <Drawer state={state} tab={tab} go={(t) => { setTab(t); }} onClose={() => setMenu(false)} />}
@@ -80,7 +82,7 @@ export default function Profit() {
 
 type Common = {
   state: AppState; run: Run; onOpen: (t: Transaction) => void; onNew: (k: Kind) => void; go: (t: Tab) => void;
-  motion: ReturnType<typeof useMotion>; onMenu: () => void; hidden: boolean; setHidden: (v: boolean) => void;
+  motion: ReturnType<typeof useMotion>; onMenu: () => void; onTalk: () => void; hidden: boolean; setHidden: (v: boolean) => void;
 };
 
 const MenuButton = ({ onMenu }: { onMenu: () => void }) => (
@@ -129,7 +131,7 @@ function Drawer({ state, tab, go, onClose }: { state: AppState; tab: Tab; go: (t
   );
 }
 
-function Home({ state, onOpen, onNew, go, onMenu, hidden, setHidden }: Common) {
+function Home({ state, onOpen, onNew, go, onMenu, onTalk, hidden, setHidden }: Common) {
   const { summary: s, transactions } = state;
   const [limit, setLimit] = useState(6);
   const done = transactions.filter((t) => t.kind === 'entrada' || t.kind === 'saida');
@@ -167,6 +169,7 @@ function Home({ state, onOpen, onNew, go, onMenu, hidden, setHidden }: Common) {
         <button onClick={() => onNew('a_pagar')}><span><Icon name="sai" /></span>A pagar</button>
         <button onClick={() => onNew('a_receber')}><span><Icon name="entra" /></span>A receber</button>
         <button onClick={() => go('chat')} className="hot"><span><Icon name="chat" /></span>Assistente</button>
+        <button onClick={onTalk} className="talk" aria-label="Falar um lançamento"><span><Icon name="mic" /></span>Falar</button>
         <button onClick={() => go('extrato')}><span><Icon name="extrato" /></span>Extrato</button>
       </div>
       {!transactions.length && (

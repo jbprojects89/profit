@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { AppState, ChatMessage, DocSpec, Option } from '../lib/types.ts';
 import { canDictate, startDictation } from './dictation.ts';
 import { startRecording } from './recorder.ts';
@@ -20,7 +20,11 @@ const START: Option[] = [
 const aiHears = () => { try { return localStorage.getItem('profit-ia-ouve') === 'sim'; } catch { return false; } };
 const rememberAi = (ok: boolean) => { try { localStorage.setItem('profit-ia-ouve', ok ? 'sim' : 'nao'); } catch { /* vale na próxima */ } };
 
-export default function Chat({ state, run, visible, onMenu }: { state: AppState; run: Run; visible: boolean; onMenu: () => void }) {
+export default function Chat({ state, run, visible, onMenu, talk }: {
+  state: AppState; run: Run; visible: boolean; onMenu: () => void;
+  /** Recebe a função que começa a ouvir, para o botão Falar do Início. */
+  talk: RefObject<() => void>;
+}) {
   const [text, setText] = useState('');
   /** O texto da caixa veio do ditado? Ele fica para conferir e corrigir antes de enviar. */
   const [spoken, setSpoken] = useState(false);
@@ -77,6 +81,8 @@ export default function Chat({ state, run, visible, onMenu }: { state: AppState;
         : 'Não consegui usar o microfone. Libere o acesso nas permissões do navegador. Se abriu o link dentro de outro aplicativo, abra no Chrome ou no Safari.');
     }
   }
+  // Chamada dentro do toque: o iPhone só libera o microfone assim. Se já estiver ouvindo, não interrompe.
+  useEffect(() => { talk.current = () => { if (!rec && busy === null) record(); }; });
   return (
     <section className="chat" aria-label="Assistente">
       <header className="chat-top">

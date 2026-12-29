@@ -65,7 +65,7 @@ Servidores em `.claude/launch.json`: `profit` (3000), `profit-teste` (3100, banc
 ## Interface
 
 - Celular primeiro. Cores vêm das variáveis em `:root`.
-- Menu de baixo: Início, Extrato, Assistente, Contas, Análises. O Perfil abre pelo avatar no Início e pelo menu lateral. O olho no Início esconde os saldos (`Hidden`, `Money` e `Count` em `components/ui.tsx`), salvo no aparelho.
+- Menu de baixo: Início, Extrato, Assistente, Contas, Análises. O Perfil abre pelo avatar no Início e pelo menu lateral. O olho no Início esconde os saldos (`Hidden`, `Money` e `Count` em `components/ui.tsx`), salvo no aparelho. No Início, Falar fica entre Assistente e Extrato: abre o Assistente já ouvindo, e o microfone precisa ser pedido dentro do toque (iPhone).
 - `.shell` fica presa à janela com `position: fixed`. Só `.screen`, `.log` e as folhas rolam. Não volte a usar `100dvh` nela.
 - Nada flutua sobre o conteúdo a partir do menu inferior. A entrada (`components/Auth.tsx`) cabe em uma tela.
 - Ao mexer no layout, confira 280×653, 320×480, 320×568, 360×640, 375×667, 412×915, 568×320, e larguras 768 e 1280: sem rolagem lateral, sem botão cortado, menu visível.

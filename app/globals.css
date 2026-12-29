@@ -92,9 +92,10 @@ label { display: grid; gap: .3rem; font-size: .9375rem; font-weight: 500; align-
 .balance-actions { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: .6rem; margin-top: .6rem; }
 .balance-actions button:not(.primary) { background: rgb(255 255 255 / .06); border-color: rgb(246 240 227 / .35); }
 
-.quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .25rem; }
+.quick { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .25rem; }
 .quick > * { border: 0; background: none; padding: 0; display: grid; justify-items: center; gap: .35rem; font-size: .875rem; text-decoration: none; font-weight: 500; cursor: pointer; }
 .quick span { width: 58px; height: 58px; display: grid; place-items: center; border-radius: 20px; background: var(--paper); border: 1px solid var(--line); transition: transform .35s var(--spring); }
+.quick .talk span { background: var(--g800); border-color: var(--g800); color: var(--gold); }
 .quick .hot span { background: var(--gold); border-color: var(--gold); }
 .quick > :hover span { transform: translateY(-4px) rotate(-3deg); }
 
@@ -292,10 +293,11 @@ blockquote { white-space: pre-line; color: var(--soft); margin-top: .25rem; over
 @media (max-width: 360px) {
   .screen-in { padding: .9rem .75rem 1.5rem; } .chat { padding: .6rem .75rem .75rem; } .balance, .card:not(.list) { padding: 1rem; }
   .donut { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; } .donut svg { width: 140px; } .donut .pill { justify-self: center; }
-  .quick > * { font-size: .8125rem; } .quick span { width: 50px; height: 50px; border-radius: 17px; }
+  .quick { gap: .15rem; } .quick > * { font-size: .75rem; white-space: nowrap; } .quick span { width: 50px; height: 50px; border-radius: 17px; }
   .nav button { font-size: .6875rem; } .list { padding: .2rem .75rem; } .row-main { gap: .55rem; }
 }
 @media (max-width: 310px) {
+  .quick > * { font-size: .625rem; } .quick span { width: 46px; height: 46px; border-radius: 15px; }
   .balance-in { grid-template-columns: minmax(0, 1fr); } .balance-actions { grid-template-columns: 1fr 1fr; gap: .4rem; } .balance-actions button { padding: .5rem .25rem; }
   .badge { width: 34px; height: 34px; border-radius: 11px; } .row { gap: .25rem; } .row-main strong { font-size: .875rem; }
   .title { flex-wrap: wrap; } .title select { max-width: 100%; }
