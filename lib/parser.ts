@@ -29,8 +29,9 @@ const CATEGORY_WORDS: [RegExp, string][] = [
   [/\b(padaria|mercado|supermercado|restaurante|lanche|almoco|jantar|ifood|pizza|acougue|feira|cafe)\b/, 'Alimentação'],
   [/\b(aluguel|condominio|iptu)\b/, 'Moradia'],
   [/\b(luz|energia|agua|internet|gas|telefone|celular)\b/, 'Contas da casa'],
-  [/\b(uber|99|onibus|metro|gasolina|combustivel|posto|estacionamento|oficina)\b/, 'Transporte'],
-  [/\b(farmacia|medico|medica|dentista|remedio|plano de saude|exame)\b/, 'Saúde'],
+  [/\b(gasolina|combustivel|etanol|diesel|gnv|abasteci|abastecer|abastecimento|posto(?! de saude))\b/, 'Combustível'],
+  [/\b(uber|99|onibus|metro|estacionamento|oficina)\b/, 'Transporte'],
+  [/\b(farmacia|medico|medica|dentista|remedio|plano de saude|exame|posto de saude)\b/, 'Saúde'],
   [/\b(escola|faculdade|curso|livro|mensalidade)\b/, 'Educação'],
   [/\b(cinema|netflix|spotify|bar|show|viagem)\b/, 'Lazer'],
   [/\b(roupa|sapato|loja|shopping|presente)\b/, 'Compras'],
@@ -116,7 +117,7 @@ function direction(n: string): Pick<Draft, 'direction' | 'settled'> {
   if (/\bnao paguei\b/.test(n)) return { direction: 'out', settled: false };
   if (/\b(recebi|recebemos|recebido|me pagou|me pagaram|caiu|entrou|ganhei|vendi)\b/.test(n))
     return { direction: 'in', settled: true };
-  if (/\b(paguei|pagamos|gastei|gastamos|comprei|transferi|quitei|mandei)\b|\b(?:ja|foi|esta|ta) pag[oa]\b|^pago$/.test(n))
+  if (/\b(paguei|pagamos|gastei|gastamos|comprei|transferi|quitei|mandei|abasteci)\b|\b(?:ja|foi|esta|ta) pag[oa]\b|^pago$/.test(n))
     return { direction: 'out', settled: true };
   if (/\b(receber|me deve|me devem|me pagar|vai cair|vai entrar)\b/.test(n)) return { direction: 'in', settled: false };
   if (/\b(pagar|devo|vence|vencendo|vencimento)\b/.test(n)) return { direction: 'out', settled: false };

@@ -114,9 +114,14 @@ label { display: grid; gap: .3rem; font-size: .9375rem; font-weight: 500; align-
 .row-main { flex: 1; min-width: 0; border: 0; background: none; padding: .7rem 0; justify-content: flex-start; gap: .75rem; text-align: left; border-radius: 8px; }
 .row-text { flex: 1; min-width: 0; display: grid; } .row-text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-text small { font-weight: 400; } .row-main strong { white-space: nowrap; }
-.badge { border-radius: 14px; width: 44px; height: 44px; background: #dfeadb; color: var(--g700); }
-.badge img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; display: block; }
-.badge[data-kind=saida], .badge[data-kind=a_pagar] { background: #f6dfb0; color: #6b4a08; }
+.art { display: block; flex: none; border-radius: 30%; }
+.badge { position: relative; border-radius: 30%; width: 44px; height: 44px; background: none; }
+.badge .art { width: 100%; height: 100%; }
+/* Selo da situação, no canto do ícone: a cor nunca é o único sinal. */
+.mark { position: absolute; right: -4px; bottom: -4px; width: 19px; height: 19px; border-radius: 50%; display: grid; place-items: center; color: #fffdf8; border: 2px solid var(--panel); background: var(--c1); }
+.mark .icon { width: 11px; height: 11px; stroke-width: 4; }
+.mark[data-mark=relogio] { background: var(--gold); color: #2a1f05; } .mark[data-mark=alerta] { background: #b4451f; }
+.badge.big .mark { width: 28px; height: 28px; right: -7px; bottom: -7px; border-width: 3px; } .badge.big .mark .icon { width: 15px; height: 15px; }
 .late { color: var(--rust); font-weight: 600 !important; }
 .done { width: 44px; padding: 0; border-radius: 50%; color: var(--gold); background: none; flex: none; }
 .done:hover { background: var(--gold); color: var(--g900); }
@@ -144,9 +149,9 @@ label { display: grid; gap: .3rem; font-size: .9375rem; font-weight: 500; align-
 .tip.plan p { font-size: 1.125rem; max-width: 30ch; text-wrap: balance; }
 .tip.wa { background-image: linear-gradient(100deg, rgb(10 47 35 / .95) 30%, rgb(10 47 35 / .6)), url(/img/assistente.jpg); }
 .cat { display: grid; grid-template-columns: auto 1fr auto; gap: .75rem; align-items: center; padding: .7rem 0; width: 100%; border: 0; border-radius: 0; background: none; text-align: left; font-weight: inherit; }
-.sub { display: grid; gap: .4rem; padding: 0 0 .85rem 1.4rem; animation: enter .3s var(--ease); }
+.sub { display: grid; gap: .4rem; padding: 0 0 .85rem 3.25rem; animation: enter .3s var(--ease); }
 .sub li { display: flex; justify-content: space-between; gap: .75rem; font-size: .9375rem; } .sub small { font-size: .8125rem; }
-.cat i { width: 10px; height: 10px; border-radius: 50%; } .cat span { display: grid; } .right { text-align: right; }
+.cat span { display: grid; } .cat-art { position: relative; } .cat-art i { position: absolute; right: -3px; bottom: -3px; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--panel); } .right { text-align: right; }
 .signals { display: grid; gap: .6rem; } .signals [data-tone=atencao] b { color: var(--rust); }
 /* Gráficos de linha: arrastar para os lados mostra cada dia; arrastar para cima ou para baixo continua rolando a tela. */
 .chart { display: grid; gap: .5rem; }
@@ -223,6 +228,14 @@ label { display: grid; gap: .3rem; font-size: .9375rem; font-weight: 500; align-
 .entry > .primary { position: sticky; bottom: .75rem; box-shadow: 0 .75rem 0 .5rem var(--cream); }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .75rem; } .fields > button, .fields > p, .form-actions { grid-column: 1 / -1; }
 .form-actions { display: flex; justify-content: space-between; }
+.kinds .chip { padding-left: .4rem; }
+.pick { font-size: .9375rem; font-weight: 500; align-self: end; min-width: 0; } .pick[open] { grid-column: 1 / -1; }
+.pick summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr); gap: .3rem; border-radius: 12px; } .pick summary::-webkit-details-marker { display: none; }
+.pick-now { display: flex; align-items: center; gap: .4rem; min-height: 46px; padding: .3rem .5rem .3rem .4rem; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); font-size: .9375rem; }
+.pick-now b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; } .pick-now .icon { width: 16px; height: 16px; transform: rotate(-90deg); } .pick[open] .pick-now .icon { transform: rotate(90deg); }
+.pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: .35rem; padding-top: .6rem; }
+.pick-grid label { position: relative; display: grid; justify-items: center; align-content: start; gap: .3rem; padding: .5rem .15rem; border: 2px solid transparent; border-radius: 14px; font-size: .75rem; line-height: 1.2; text-align: center; cursor: pointer; }
+.pick-grid label:has(:checked) { border-color: var(--gold); background: var(--panel); } .pick-grid label:has(:focus-visible) { outline: 3px solid var(--gold); outline-offset: 1px; }
 .detail-top { display: grid; justify-items: center; gap: .3rem; overflow-wrap: anywhere; text-align: center; } .detail-top .pill { justify-self: center; } .detail-top strong { font: 600 2.4rem/1.2 var(--font-display); letter-spacing: -.03em; }
 .badge.big { width: 68px; height: 68px; border-radius: 22px; font-size: 1.75rem; animation: pop .5s .1s var(--spring) backwards; }
 .detail-actions { display: flex; flex-wrap: wrap; gap: .5rem; } .detail-actions > * { flex: 1 1 auto; }
@@ -299,7 +312,9 @@ blockquote { white-space: pre-line; color: var(--soft); margin-top: .25rem; over
 @media (max-width: 310px) {
   .quick > * { font-size: .625rem; } .quick span { width: 46px; height: 46px; border-radius: 15px; }
   .balance-in { grid-template-columns: minmax(0, 1fr); } .balance-actions { grid-template-columns: 1fr 1fr; gap: .4rem; } .balance-actions button { padding: .5rem .25rem; }
-  .badge { width: 34px; height: 34px; border-radius: 11px; } .row { gap: .25rem; } .row-main strong { font-size: .875rem; }
+  .badge { width: 34px; height: 34px; } .row { gap: .25rem; } .row-main strong { font-size: .875rem; }
+  .cat { gap: .45rem; } .cat-art .art { width: 32px; height: 32px; } .cat strong, .cat b { font-size: .875rem; } .sub { padding-left: 2.45rem; }
+  .switch button { padding: .4rem .3rem; font-size: .875rem; }
   .title { flex-wrap: wrap; } .title select { max-width: 100%; }
 }
 /* Telas baixas: teclado de valores e menu mais compactos */

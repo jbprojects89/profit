@@ -4,7 +4,7 @@ import { money } from '../lib/format.ts';
 import { addMonths, byCategory, byMonth, dailyBalance, firstMonth, monthEnd, monthsOf, periodName, periodRef, shortMonth, type Period } from '../lib/report.ts';
 import type { AppState } from '../lib/types.ts';
 import LineChart from './Chart.tsx';
-import { Count, Icon, Screen } from './ui.tsx';
+import { Art, Count, Icon, Screen } from './ui.tsx';
 
 const R = 54, C = 2 * Math.PI * R;
 const SLOTS = 4;
@@ -119,7 +119,7 @@ export default function Insights({ state, onMenu }: { state: AppState; onMenu: (
           {parts.map((x) => (
             <li key={x.name} className="cat-wrap" onPointerEnter={(e) => { if (e.pointerType === 'mouse') setHover(x.name); }} onPointerLeave={(e) => { if (e.pointerType === 'mouse') setHover(null); }}>
               <button className="cat" aria-expanded={open === x.name} onClick={() => { setOpen(open === x.name ? null : x.name); setHover(x.name); }}>
-                <i style={{ background: x.color }} /><span><b>{x.name}</b><small>{x.count} lançamento{x.count > 1 ? 's' : ''}</small></span>
+                <span className="cat-art"><Art name={x.name} size={40} /><i style={{ background: x.color }} /></span><span><b>{x.name}</b><small>{x.count} lançamento{x.count > 1 ? 's' : ''}</small></span>
                 <span className="right"><strong>{money(x.value)}</strong><small>{Math.round(x.share * 100)}%</small></span>
               </button>
               {open === x.name && (

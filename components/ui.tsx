@@ -15,16 +15,22 @@ export const json = (method: string, body: unknown): RequestInit =>
 export type Run = (fn: () => Promise<unknown>) => Promise<boolean>;
 
 export const nameOf = (t: Transaction) => t.counterparty ?? (t.category === 'Outros' ? 'Sem nome' : t.category);
-const PHOTOS: Record<string, string> = {
-  'Alimentação': 'alimentacao.jpg', 'CEAGESP / CEASA': 'ceagesp.svg', Moradia: 'moradia.jpg', Transporte: 'transporte.jpg',
-  'Saúde': 'saude.jpg', Lazer: 'lazer.jpg', Compras: 'compras.jpg',
+const ART: Record<string, string> = {
+  'Alimentação': 'alimentacao', 'CEAGESP / CEASA': 'ceagesp', Moradia: 'moradia', 'Contas da casa': 'contas-da-casa', Transporte: 'transporte',
+  'Combustível': 'combustivel', 'Saúde': 'saude', 'Educação': 'educacao', Lazer: 'lazer', Compras: 'compras', Trabalho: 'trabalho',
+  Vendas: 'vendas', Impostos: 'impostos', Outros: 'outros',
+  a_pagar: 'conta-a-pagar', saida: 'conta-paga', a_receber: 'a-receber', entrada: 'recebido',
 };
-/** Foto ou ícone da categoria, ou a inicial quando não há foto. */
-export const Badge = ({ t, big = false }: { t: Transaction; big?: boolean }) => (
-  <span className={big ? 'badge big' : 'badge'} data-kind={t.kind}>
-    {PHOTOS[t.category] ? <img src={`/img/${PHOTOS[t.category]}`} alt="" width={44} height={44} loading="lazy" /> : nameOf(t)[0].toUpperCase()}
-  </span>
+/** Ícone ilustrado de uma categoria ou de um tipo de lançamento. Decorativo: o nome sempre aparece ao lado. */
+export const Art = ({ name, size = 44 }: { name: string; size?: number }) => (
+  <img className="art" src={`/img/cat/${ART[name] ?? 'outros'}.svg`} alt="" width={size} height={size} />
 );
+/** Ícone da categoria com o selo da situação: certo (pago ou recebido), relógio (em aberto) ou alerta (atrasado). */
+export const Badge = ({ t, today, big = false }: { t: Transaction; today: string; big?: boolean }) => {
+  const open = t.kind === 'a_pagar' || t.kind === 'a_receber';
+  const mark = !open ? 'certo' : t.dueDate && t.dueDate < today ? 'alerta' : 'relogio';
+  return <span className={big ? 'badge big' : 'badge'}><Art name={t.category} size={big ? 68 : 44} /><i className="mark" data-mark={mark}><Icon name={mark} /></i></span>;
+};
 export const systemCalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const forced = () => document.documentElement.dataset.motion === 'on';
 const calm = () => systemCalm() && !forced();
@@ -74,6 +80,8 @@ const PATHS: Record<string, string> = {
   parar: 'M7 7h10v10H7z',
   fechar: 'M6 6l12 12M18 6L6 18',
   certo: 'M5 12l5 5 9-10',
+  relogio: 'M12 5v7l5 3',
+  alerta: 'M12 4v10M12 19v.5',
   apagar: 'M9 5h11v14H9l-6-7zM12 9l5 6M17 9l-5 6',
   menu: 'M4 7h16M4 12h16M4 17h11',
   planilha: 'M4 4h16v16H4zM4 9h16M4 14h16M10 4v16',
@@ -165,7 +173,7 @@ export function Row({ t, today, onOpen, i = 0, children }: {
   return (
     <li className="row" style={{ '--i': Math.min(i, 10) } as CSSProperties}>
       <button className="row-main" onClick={() => onOpen(t)}>
-        <Badge t={t} />
+        <Badge t={t} today={today} />
         <span className="row-text"><b>{nameOf(t)}</b><small className={late ? 'late' : ''}>{when}</small></span>
         <strong>{t.kind === 'entrada' || t.kind === 'a_receber' ? '+' : '−'}{money(t.amountCents)}</strong>
       </button>

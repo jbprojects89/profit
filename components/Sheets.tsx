@@ -1,12 +1,30 @@
 'use client';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { money, parseBRL, shortDate } from '../lib/format.ts';
 import { CATEGORIES, KINDS, METHODS, STATUS, type Kind, type Transaction } from '../lib/types.ts';
-import { api, Badge, Icon, json, nameOf, Sheet, type Run } from './ui.tsx';
+import { api, Art, Badge, Icon, json, nameOf, Sheet, type Run } from './ui.tsx';
 import { shrink } from './shrink.ts';
 
 const KIND_LABEL: Record<Kind, string> = { saida: 'Paguei', entrada: 'Recebi', a_pagar: 'Tenho a pagar', a_receber: 'Tenho a receber' };
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0', 'apagar'];
+
+/** Escolha da categoria pelos ícones. Fechada, ocupa o lugar de um campo; o toque escolhe e fecha, o teclado só escolhe. */
+function CategoryPick({ initial }: { initial: string }) {
+  const [value, setValue] = useState(initial);
+  const box = useRef<HTMLDetailsElement>(null);
+  return (
+    <details className="pick" ref={box}>
+      <summary><span className="pick-label">Categoria</span><span className="pick-now"><Art name={value} size={28} /><b>{value}</b><Icon name="voltar" /></span></summary>
+      <div className="pick-grid" role="radiogroup" aria-label="Categoria">
+        {CATEGORIES.map((c) => (
+          <label key={c} onClick={(e) => { if (e.detail > 0 && box.current) { box.current.open = false; box.current.querySelector('summary')?.focus(); } }}>
+            <input className="sr" type="radio" name="category" value={c} checked={c === value} onChange={() => setValue(c)} /><Art name={c} size={52} /><span>{c}</span>
+          </label>
+        ))}
+      </div>
+    </details>
+  );
+}
 
 export function NewEntry({ kind: initial, today, run, onClose }: { kind: Kind; today: string; run: Run; onClose: () => void }) {
   const [kind, setKind] = useState(initial);
@@ -36,7 +54,7 @@ export function NewEntry({ kind: initial, today, run, onClose }: { kind: Kind; t
     <Sheet title="Novo lançamento" onClose={onClose}>
       <form className="entry" onSubmit={save}>
         <div className="kinds" role="group" aria-label="Tipo">
-          {(Object.keys(KIND_LABEL) as Kind[]).map((k) => <button type="button" key={k} className="chip" aria-pressed={k === kind} onClick={() => setKind(k)}>{KIND_LABEL[k]}</button>)}
+          {(Object.keys(KIND_LABEL) as Kind[]).map((k) => <button type="button" key={k} className="chip" aria-pressed={k === kind} onClick={() => setKind(k)}><Art name={k} size={26} />{KIND_LABEL[k]}</button>)}
         </div>
         {/* Digitar no teclado físico também funciona, pois o valor é um campo. */}
         <input className="amount" aria-label="Valor" inputMode="none" value={money(cents)}
@@ -46,7 +64,7 @@ export function NewEntry({ kind: initial, today, run, onClose }: { kind: Kind; t
         </div>
         <div className="fields">
           <label>Pessoa ou empresa<input name="counterparty" maxLength={80} /></label>
-          <label>Categoria<select name="category" defaultValue="Outros">{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></label>
+          <CategoryPick initial="Outros" />
           <label>Forma<select name="paymentMethod"><option value="">Não informada</option>{METHODS.map((m) => <option key={m}>{m}</option>)}</select></label>
           <label>{pending ? 'Para quando' : 'Data'}<input key={String(pending)} name="date" type="date" defaultValue={pending ? '' : today} /></label>
         </div>
@@ -85,7 +103,7 @@ export function Detail({ t, today, run, onClose }: { t: Transaction; today: stri
   return (
     <Sheet title="Lançamento" tone="dark" onClose={onClose}>
       <div className="detail-top">
-        <Badge t={t} big />
+        <Badge t={t} today={today} big />
         <p>{nameOf(t)}</p>
         <strong>{t.kind === 'entrada' || t.kind === 'a_receber' ? '+' : '−'}{money(t.amountCents)}</strong>
         <span className="pill">{t.status}</span>
@@ -115,7 +133,7 @@ export function Detail({ t, today, run, onClose }: { t: Transaction; today: stri
           <label>Valor (R$)<input name="amount" inputMode="decimal" defaultValue={(t.amountCents / 100).toFixed(2).replace('.', ',')} required /></label>
           <label>Situação<select name="kind" defaultValue={t.kind}>{KINDS.map((k) => <option key={k} value={k}>{STATUS[k]}</option>)}</select></label>
           <label>Pessoa ou empresa<input name="counterparty" maxLength={80} defaultValue={t.counterparty ?? ''} /></label>
-          <label>Categoria<select name="category" defaultValue={t.category}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></label>
+          <CategoryPick initial={t.category} />
           <label>Forma<select name="paymentMethod" defaultValue={t.paymentMethod ?? ''}><option value="">Não informada</option>{METHODS.map((m) => <option key={m}>{m}</option>)}</select></label>
           <label>Data do fato<input name="factDate" type="date" defaultValue={t.factDate} required /></label>
           <label>Vencimento<input name="dueDate" type="date" defaultValue={t.dueDate ?? ''} /></label>

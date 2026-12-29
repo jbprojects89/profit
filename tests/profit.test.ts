@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 process.env.PROFIT_DATA_DIR = 'memory://';
 delete process.env.DATABASE_URL;
 
 const { parseLocal, parseMovement } = await import('../lib/parser.ts');
+const { CATEGORIES, KINDS } = await import('../lib/types.ts');
 const { buildDocument } = await import('../lib/documents.ts');
 const { receive } = await import('../lib/whatsapp.ts');
 const { system, withUser } = await import('../lib/db.ts');
@@ -30,6 +32,21 @@ test('CEAGESP e CEASA têm categoria própria', () => {
   for (const s of ['paguei 300 na Ceagesp', 'gastei 150 na feira da Ceasa', 'comprei 80 de fruta no CeasaMinas', 'paguei 90 no seagesp'])
     assert.equal(parseMovement(s, T).category, 'CEAGESP / CEASA', s);
   assert.equal(parseMovement('gastei 40 na feira', T).category, 'Alimentação');
+});
+
+test('Combustível é separado de Transporte', () => {
+  for (const s of ['paguei 200 de gasolina', 'abasteci 150 no posto', 'gastei 90 de etanol', 'paguei 300 de diesel'])
+    assert.equal(parseMovement(s, T).category, 'Combustível', s);
+  assert.deepEqual(pick('abasteci 150 no posto').slice(0, 3), ['out', true, 15000]);
+  assert.equal(parseMovement('paguei 30 de uber', T).category, 'Transporte');
+  assert.equal(parseMovement('paguei 50 no posto de saude', T).category, 'Saúde');
+});
+
+test('toda categoria tem ícone próprio', () => {
+  const ui = readFileSync(new URL('../components/ui.tsx', import.meta.url), 'utf8');
+  const files = [...CATEGORIES, ...KINDS].map((c) => ui.match(new RegExp(`(?:^|[\\s,{])'?${c}'?: '([a-z-]+)'`, 'm'))?.[1]);
+  files.forEach((f, i) => assert.ok(f && existsSync(new URL(`../public/img/cat/${f}.svg`, import.meta.url)), `sem ícone: ${[...CATEGORIES, ...KINDS][i]}`));
+  assert.equal(new Set(files).size, files.length);
 });
 
 test('variações do dia a dia', () => {

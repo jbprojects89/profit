@@ -70,4 +70,5 @@ Servidores em `.claude/launch.json`: `profit` (3000), `profit-teste` (3100, banc
 - Nada flutua sobre o conteúdo a partir do menu inferior. A entrada (`components/Auth.tsx`) cabe em uma tela.
 - Ao mexer no layout, confira 280×653, 320×480, 320×568, 360×640, 375×667, 412×915, 568×320, e larguras 768 e 1280: sem rolagem lateral, sem botão cortado, menu visível.
 - Movimento respeita `prefers-reduced-motion`, com a opção em Perfil (`useMotion`). Entradas animam só `transform`, nunca a partir de `opacity: 0`.
+- Cada categoria de `lib/types.ts` tem um ícone próprio em `public/img/cat/` (SVG 88×88, fundo de cor única), ligado em `ART`, de `components/ui.tsx`. Categoria nova precisa de ícone; um teste confere. O selo no canto do ícone mostra a situação: certo, relógio ou alerta.
 - Fotos ficam em `public/img/`, de licença livre, com registro em `public/img/CREDITOS.md`. Não apresente pessoas das fotos como clientes.

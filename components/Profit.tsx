@@ -7,7 +7,7 @@ import Insights from './Insights.tsx';
 import Install from './Install.tsx';
 import Months from './Months.tsx';
 import { Detail, NewEntry } from './Sheets.tsx';
-import { api, Count, Hidden, Icon, json, Money, Parallax, Row, Screen, systemCalm, useHidden, useMotion, type Run } from './ui.tsx';
+import { Art, api, Count, Hidden, Icon, json, Money, Parallax, Row, Screen, systemCalm, useHidden, useMotion, type Run } from './ui.tsx';
 
 type Tab = 'inicio' | 'extrato' | 'contas' | 'chat' | 'analises' | 'perfil';
 const TABS: [Tab, string][] = [['inicio', 'Início'], ['extrato', 'Extrato'], ['chat', 'Assistente'], ['contas', 'Contas'], ['analises', 'Análises'], ['perfil', 'Perfil']];
@@ -213,8 +213,8 @@ function Bills({ state, run, onOpen, onNew, onMenu }: Common) {
     <Screen tone="dark">
       <header className="title"><MenuButton onMenu={onMenu} /><h1>Contas</h1><button className="primary pill-btn" onClick={() => onNew(kind)}><Icon name="mais" />Adicionar</button></header>
       <div className="switch" data-on={paying ? 0 : 1} role="group" aria-label="Tipo de conta">
-        <button aria-pressed={paying} onClick={() => setKind('a_pagar')}>A pagar</button>
-        <button aria-pressed={!paying} onClick={() => setKind('a_receber')}>A receber</button>
+        <button aria-pressed={paying} onClick={() => setKind('a_pagar')}><Art name="a_pagar" size={28} />A pagar</button>
+        <button aria-pressed={!paying} onClick={() => setKind('a_receber')}><Art name="a_receber" size={28} />A receber</button>
       </div>
       <Parallax className="balance deep">
         <i className="orb a" /><i className="orb b" /><i className="ring" />
