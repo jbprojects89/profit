@@ -3,6 +3,7 @@ import { system, withUser } from '../../../lib/db.ts';
 import { listTransactions, summarize } from '../../../lib/finance.ts';
 import { listFiles } from '../../../lib/months.ts';
 import { aiBy, aiReady } from '../../../lib/ai.ts';
+import { baseUrl } from '../../../lib/links.ts';
 import { readPrefs } from '../../../lib/notices.ts';
 import { openToAll, uazapiReady } from '../../../lib/uazapi.ts';
 import { whatsappReady } from '../../../lib/whatsapp.ts';
@@ -27,6 +28,7 @@ export async function GET() {
   });
   const state: AppState = {
     user: { name: u.name, whatsapp: u.whatsapp_phone, openingBalance: u.opening },
+    appUrl: baseUrl(),
     whatsappReady: whatsappReady() || uazapiReady(),
     whatsappPersonal: uazapiReady() && !openToAll() && !whatsappReady(),
     ai: aiReady(),

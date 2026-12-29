@@ -362,6 +362,28 @@ test('avisos: só para quem ligou, uma vez cada, e só para o dono no modo pesso
   assert.equal((await withUser(b, (q) => q('select * from notice_prefs'))).length, 1);
 });
 
+test('agendamento diário usa o banco mesmo com a Uazapi fora do ar', async () => {
+  const { POST } = await import('../app/api/avisos/route.ts');
+  const call = (at?: string) => POST(new Request('http://x/api/avisos', { method: 'POST', headers: at ? { 'ce-vssscheduledat': at } : {} }));
+  const real = globalThis.fetch, saved = { url: process.env.UAZAPI_URL, token: process.env.UAZAPI_TOKEN };
+  Object.assign(process.env, { UAZAPI_URL: 'https://uazapi.test', UAZAPI_TOKEN: 't' });
+  let status = 0;
+  globalThis.fetch = (async () => { status++; return new Response('', { status: 401 }); }) as typeof fetch;
+  try {
+    assert.equal((await call()).status, 400);
+    assert.equal(status, 0);
+    await assert.rejects(call(new Date().toISOString()), /Uazapi respondeu 401/);
+    await system((q) => q('alter table users rename to users_fora'));
+    // Com o banco indisponível, o erro é o do banco: prova de que ele é consultado antes da Uazapi.
+    await assert.rejects(call(new Date().toISOString()), /users/);
+    assert.equal(status, 1);
+  } finally {
+    await system((q) => q('alter table if exists users_fora rename to users'));
+    globalThis.fetch = real;
+    for (const [k, v] of [['UAZAPI_URL', saved.url], ['UAZAPI_TOKEN', saved.token]] as const) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+  }
+});
+
 test('banco local escolhido vence a DATABASE_URL', async () => {
   const { execFileSync } = await import('node:child_process');
   const out = execFileSync(process.execPath, ['-e', `import('./lib/db.ts').then(async ({ system }) => { console.log((await system((q) => q('select 7 as n')))[0].n); process.exit(0); })`],

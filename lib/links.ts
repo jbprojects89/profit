@@ -4,7 +4,8 @@ import { system } from './db.ts';
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 
-function baseUrl() {
+/** Endereço público do app, o que se manda a outras pessoas; vazio fora da Vercel sem APP_URL. */
+export function baseUrl() {
   const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
   return (process.env.APP_URL || (host ? `https://${host}` : '')).replace(/\/+$/, '');
 }

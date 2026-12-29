@@ -82,7 +82,7 @@ export default function Chat({ state, run, visible, onMenu }: { state: AppState;
       <header className="chat-top">
         <button className="round menu-btn" aria-label="Abrir menu" onClick={onMenu}><Icon name="menu" /></button>
         <span className="bot"><Icon name="chat" /></span>
-        <div><h2>Assistente</h2><small>{state.user.whatsapp ? 'Também no seu WhatsApp' : 'Responde aqui e no WhatsApp'}</small></div>
+        <div><h2>Assistente</h2><small>{state.user.whatsapp ? 'Também no seu WhatsApp' : state.whatsappReady && !state.whatsappPersonal ? 'Responde aqui e no WhatsApp' : 'Escreva como você fala'}</small></div>
         <button className="chip" disabled={busy !== null} onClick={() => send('Menu', null, 'menu')}>Menu</button>
       </header>
       <div className="log" ref={log} aria-live="polite">

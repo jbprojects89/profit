@@ -169,6 +169,13 @@ function Home({ state, onOpen, onNew, go, onMenu, hidden, setHidden }: Common) {
         <button onClick={() => go('chat')} className="hot"><span><Icon name="chat" /></span>Assistente</button>
         <button onClick={() => go('extrato')}><span><Icon name="extrato" /></span>Extrato</button>
       </div>
+      {!transactions.length && (
+        <section className="card start">
+          <h2>Comece por aqui</h2>
+          <p>Abra o Assistente e escreva como você fala. Por exemplo: <q>paguei 85 no Pix para a padaria</q>.</p>
+          <button className="primary" onClick={() => go('chat')}><Icon name="chat" />Fazer o primeiro registro</button>
+        </section>
+      )}
       <section className="card week">
         <span className="label">Gastos do mês</span>
         <strong className="figure"><Count cents={s.monthOut} /></strong>
@@ -237,6 +244,30 @@ function Bills({ state, run, onOpen, onNew, onMenu }: Common) {
   );
 }
 
+/** Manda sempre o endereço público: os outros endereços da Vercel pedem login dela a quem é de fora. */
+function Invite({ url }: { url: string }) {
+  const [msg, setMsg] = useState('');
+  async function share() {
+    const link = url || location.origin;
+    const text = 'Organize seu dinheiro com o Finn Pro. Abra o link e crie sua conta:';
+    try {
+      if (navigator.share) return await navigator.share({ title: 'Finn Pro', text, url: link });
+      await navigator.clipboard.writeText(link);
+      setMsg('Link copiado.');
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') setMsg(`Copie este link: ${link}`);
+    }
+  }
+  return (
+    <section className="card start">
+      <h2>Convidar outra pessoa</h2>
+      <p>Cada pessoa cria a própria conta, e uma não vê os dados da outra.</p>
+      <button className="primary" onClick={share}>Enviar o link do app</button>
+      {msg && <p role="status">{msg}</p>}
+    </section>
+  );
+}
+
 function Profile({ state, run, motion: [motionOn, setMotion], onMenu }: Common) {
   const [link, setLink] = useState<{ code: string; link: string | null } | null>(null);
   const [msg, setMsg] = useState('');
@@ -246,13 +277,14 @@ function Profile({ state, run, motion: [motionOn, setMotion], onMenu }: Common) 
     <Screen>
       <header className="hello"><MenuButton onMenu={onMenu} /><span className="avatar">{u.name[0].toUpperCase()}</span><div><small>Sua conta</small><b>{u.name}</b></div></header>
       <Install />
+      <Invite url={state.appUrl} />
       <section className="tip wa">
         <h2>Finn Pro no WhatsApp</h2>
         {u.whatsapp ? (
           <><p>Conectado a +{u.whatsapp}. Mande “menu” para começar.</p>
             <button onClick={() => run(() => api('/api/settings', json('POST', { action: 'desvincular-whatsapp' })))}>Desconectar</button></>
         ) : !state.whatsappReady ? (
-          <p>O número do Finn Pro ainda não foi configurado neste servidor. Os passos estão no README do projeto.</p>
+          <p>A conversa pelo WhatsApp ainda não está disponível. Use o Assistente aqui no app.</p>
         ) : link ? (
           <><p>Envie <b>vincular {link.code}</b> {state.whatsappPersonal ? 'na sua conversa com você mesmo no WhatsApp' : 'para o número do Finn Pro'} em até 10 minutos.</p>
             {link.link && <a className="btn primary" href={link.link} target="_blank" rel="noreferrer">Abrir no WhatsApp</a>}</>

@@ -112,6 +112,8 @@ export type NoticePrefs = { due: boolean; week: boolean };
 
 export type AppState = {
   user: { name: string; whatsapp: string | null; openingBalance: number };
+  /** Endereço para convidar outras pessoas; os outros endereços da Vercel pedem login dela. */
+  appUrl: string;
   whatsappReady: boolean;
   /** O número do Finn Pro é pessoal: só o dono dele conversa pelo WhatsApp. */
   whatsappPersonal: boolean;

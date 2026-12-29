@@ -36,7 +36,7 @@ Com `DATABASE_URL` preenchida, `npm run dev` usa o banco de verdade.
 
 ## Compartilhar com outras pessoas
 
-- **Pelo site:** envie o endereço do app. Cada pessoa cria a própria conta com e-mail e senha, e uma não vê os dados da outra. Não há recuperação de senha.
+- **Pelo site:** em Perfil, toque em **Enviar o link do app**, que manda sempre o endereço público. Os outros endereços da Vercel (`profit-jbprojects2.vercel.app`, `profit-git-…`) pedem login da Vercel e não abrem para quem é de fora. Cada pessoa cria a própria conta com e-mail e senha, e uma não vê os dados da outra. Não há recuperação de senha.
 - **Pelo WhatsApp:** conecte um número exclusivo à Uazapi e use `UAZAPI_MODE=publico`. Não faça isso com um número pessoal.
 
 ## WhatsApp pela Uazapi
@@ -69,7 +69,7 @@ Cada pessoa liga os seus em Perfil ou escrevendo "avisos" na conversa. "parar av
 - **Contas a vencer:** na véspera, no dia, no primeiro dia de atraso e depois a cada sete dias.
 - **Resumo da semana:** às segundas.
 
-Saem só pela Uazapi; a API da Meta exigiria modelos aprovados. No modo pessoal, só o dono do número recebe. O agendamento está em `vercel.json`: todo dia às 8h de Brasília, com até 15 minutos de variação no plano gratuito da Vercel. Na Vercel, em Schedules, dá para ver cada execução e rodar na hora com Run Schedule. Uma execução que falha não é repetida.
+Saem só pela Uazapi; a API da Meta exigiria modelos aprovados. No modo pessoal, só o dono do número recebe. O agendamento está em `vercel.json`: todo dia às 8h de Brasília, com até 15 minutos de variação no plano gratuito da Vercel. Na Vercel, em Schedules, dá para ver cada execução e rodar na hora com Run Schedule. Uma execução que falha não é repetida. A execução diária também consulta o banco, mesmo com a Uazapi fora do ar, para o Supabase gratuito não pausar o projeto por falta de uso.
 
 ## App no celular
 

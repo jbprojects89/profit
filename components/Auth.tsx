@@ -1,10 +1,16 @@
 'use client';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Icon, Parallax, useMotion } from './ui.tsx';
+
+/** Este aparelho já entrou em alguma conta? Quem chega pelo link de um amigo começa por Criar conta. */
+const KNOWN = 'profit-tem-conta';
+const isKnown = () => { try { return localStorage.getItem(KNOWN) === 'sim'; } catch { return false; } };
+const remember = () => { try { localStorage.setItem(KNOWN, 'sim'); } catch { /* só volta a abrir em Criar conta */ } };
 
 export default function Auth({ whatsapp }: { whatsapp: string }) {
   useMotion();
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(true);
+  useEffect(() => { if (isKnown()) setCreating(false); }, []);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -18,8 +24,11 @@ export default function Auth({ whatsapp }: { whatsapp: string }) {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(Object.fromEntries(new FormData(e.currentTarget))),
       });
-      if (res.ok) return location.reload();
-      setError((await res.json()).error);
+      if (res.ok) { remember(); return location.reload(); }
+      const body = await res.json().catch(() => ({}));
+      // E-mail já cadastrado: troca para Entrar, com o que foi digitado.
+      if (creating && res.status === 409) setCreating(false);
+      setError(body.error ?? 'O servidor não conseguiu concluir. Tente de novo em alguns minutos.');
     } catch {
       setError('Sem conexão com o servidor. Tente de novo.');
     }
@@ -45,14 +54,15 @@ export default function Auth({ whatsapp }: { whatsapp: string }) {
         {creating && <label>Nome<input name="name" autoComplete="name" required /></label>}
         <label>E-mail<input name="email" type="email" autoComplete="email" required /></label>
         <label>
-          Senha
+          {creating ? 'Crie uma senha' : 'Senha'}
           <input name="password" type="password" required minLength={creating ? 8 : 1}
+            placeholder={creating ? 'Pelo menos 8 caracteres' : undefined}
             autoComplete={creating ? 'new-password' : 'current-password'} />
         </label>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="primary wide" disabled={busy}>{creating ? 'Criar conta' : 'Entrar'}</button>
-        <button type="button" className="link" onClick={() => { setCreating(!creating); setError(''); }}>
-          {creating ? 'Já tenho conta' : 'Criar uma conta'}
+        <button type="button" className="wide" onClick={() => { setCreating(!creating); setError(''); }}>
+          {creating ? 'Já tenho conta' : 'Criar uma conta nova'}
         </button>
         {whatsapp && !creating && (
           <a className="btn link" href={`https://wa.me/${whatsapp}?text=Oi`} target="_blank" rel="noreferrer">Começar pelo WhatsApp</a>

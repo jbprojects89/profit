@@ -29,7 +29,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
     await startSession(u.id);
   } else {
     const [u] = await system((q) => q('select id, password_hash from users where email=$1', [email]));
-    if (!(await checkPassword(password, u?.password_hash))) return fail('E-mail ou senha incorretos.', 401);
+    if (!(await checkPassword(password, u?.password_hash))) return fail('E-mail ou senha incorretos. Se ainda não tem conta, toque em Criar uma conta nova.', 401);
     await startSession(u.id);
   }
   return Response.json({ ok: true });
