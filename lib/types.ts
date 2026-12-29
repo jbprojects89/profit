@@ -17,7 +17,7 @@ export const METHODS = [
 ] as const;
 
 export const CATEGORIES = [
-  'Alimentação', 'Moradia', 'Contas da casa', 'Transporte', 'Saúde', 'Educação',
+  'Alimentação', 'CEAGESP / CEASA', 'Moradia', 'Contas da casa', 'Transporte', 'Saúde', 'Educação',
   'Lazer', 'Compras', 'Trabalho', 'Vendas', 'Impostos', 'Outros',
 ] as const;
 

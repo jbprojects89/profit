@@ -1,5 +1,7 @@
 # Fotos
 
+`ceagesp.svg` é um desenho próprio (caixote de feira); não é o logotipo da CEAGESP. As demais são fotos.
+
 Todas do Unsplash, sob a licença gratuita (https://unsplash.com/license): uso comercial permitido, sem atribuição obrigatória.
 As pessoas fotografadas não são clientes do Profit.
 

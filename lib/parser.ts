@@ -24,6 +24,8 @@ const METHOD_PATTERNS: [RegExp, string][] = [
 ];
 
 const CATEGORY_WORDS: [RegExp, string][] = [
+  // Antes de Alimentação: "feira da Ceasa" é Ceasa. O ditado às vezes escreve com S ou J.
+  [/\b[cs]ea(?:sa|[gj]esp)[a-z]*\b/, 'CEAGESP / CEASA'],
   [/\b(padaria|mercado|supermercado|restaurante|lanche|almoco|jantar|ifood|pizza|acougue|feira|cafe)\b/, 'Alimentação'],
   [/\b(aluguel|condominio|iptu)\b/, 'Moradia'],
   [/\b(luz|energia|agua|internet|gas|telefone|celular)\b/, 'Contas da casa'],

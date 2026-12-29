@@ -16,12 +16,13 @@ export type Run = (fn: () => Promise<unknown>) => Promise<boolean>;
 
 export const nameOf = (t: Transaction) => t.counterparty ?? (t.category === 'Outros' ? 'Sem nome' : t.category);
 const PHOTOS: Record<string, string> = {
-  'Alimentação': 'alimentacao', Moradia: 'moradia', Transporte: 'transporte', 'Saúde': 'saude', Lazer: 'lazer', Compras: 'compras',
+  'Alimentação': 'alimentacao.jpg', 'CEAGESP / CEASA': 'ceagesp.svg', Moradia: 'moradia.jpg', Transporte: 'transporte.jpg',
+  'Saúde': 'saude.jpg', Lazer: 'lazer.jpg', Compras: 'compras.jpg',
 };
-/** Foto da categoria, ou a inicial quando não há foto. */
+/** Foto ou ícone da categoria, ou a inicial quando não há foto. */
 export const Badge = ({ t, big = false }: { t: Transaction; big?: boolean }) => (
   <span className={big ? 'badge big' : 'badge'} data-kind={t.kind}>
-    {PHOTOS[t.category] ? <img src={`/img/${PHOTOS[t.category]}.jpg`} alt="" width={44} height={44} loading="lazy" /> : nameOf(t)[0].toUpperCase()}
+    {PHOTOS[t.category] ? <img src={`/img/${PHOTOS[t.category]}`} alt="" width={44} height={44} loading="lazy" /> : nameOf(t)[0].toUpperCase()}
   </span>
 );
 export const systemCalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;

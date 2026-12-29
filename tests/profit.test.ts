@@ -26,6 +26,12 @@ test('frases da especificação', () => {
   assert.deepEqual(pick('Tenho uma conta de 350 para pagar dia 20'), ['out', false, 35000, null, null, '2026-12-20']);
 });
 
+test('CEAGESP e CEASA têm categoria própria', () => {
+  for (const s of ['paguei 300 na Ceagesp', 'gastei 150 na feira da Ceasa', 'comprei 80 de fruta no CeasaMinas', 'paguei 90 no seagesp'])
+    assert.equal(parseMovement(s, T).category, 'CEAGESP / CEASA', s);
+  assert.equal(parseMovement('gastei 40 na feira', T).category, 'Alimentação');
+});
+
 test('variações do dia a dia', () => {
   assert.deepEqual(pick('Maria me deve 200'), ['in', false, 20000, 'Maria', null, null]);
   assert.deepEqual(pick('gastei R$ 1.234,56 no mercado no cartão de crédito'), ['out', true, 123456, 'Mercado', 'Cartão de Crédito', null]);

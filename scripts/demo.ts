@@ -38,6 +38,7 @@ const items: [number, Kind, number, string, (typeof CATEGORIES)[number], (typeof
   [-6, 'saida', 6450, 'Padaria do Largo', 'Alimentação', 'Pix'],
   [-5, 'saida', 14200, 'Posto Horizonte', 'Transporte', 'Cartão de Crédito'],
   [-4, 'saida', 8900, 'Farmácia Esquina', 'Saúde', 'Pix'],
+  [-2, 'saida', 18500, 'Box do Seu Nélio', 'CEAGESP / CEASA', 'Pix'],
   [-3, 'saida', 23790, 'Mercado Vila Verde', 'Alimentação', 'Cartão de Débito'],
   [-2, 'saida', 12990, 'Loja Trama', 'Compras', 'Cartão de Crédito'],
   [-1, 'saida', 7200, 'Bar do Porto', 'Lazer', 'Pix'],
